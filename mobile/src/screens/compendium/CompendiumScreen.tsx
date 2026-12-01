@@ -6,6 +6,7 @@ import { Avatar } from "../../components/Avatar";
 import { DotaRankBadge } from "../../components/DotaRankBadge";
 import { HalloweenDecor } from "../../components/HalloweenDecor";
 import { NonutDecor } from "../../components/NonutDecor";
+import { XmasDecor } from "../../components/XmasDecor";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
@@ -166,11 +167,13 @@ export function CompendiumScreen() {
           <>
             {/* Ноябрь («nonut»): «Держишься N дней» + календарь срывов */}
             {data.theme === "nonut" && data.abstinence ? <NonutDecor stats={data.abstinence} /> : null}
+            {/* Декабрь («xmas»): адвент-календарь — 🎁 катка, ⭐ победа */}
+            {data.theme === "xmas" && data.advent ? <XmasDecor stats={data.advent} /> : null}
             {/* Шапка прогресса */}
             <View style={{ margin: 14, padding: 14, backgroundColor: theme.colors.bgElev, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, gap: 10 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, color: theme.colors.inkMuted, letterSpacing: 1 }}>
-                  СЕЗОН · {seasonTitle.toUpperCase()}{data.theme === "halloween" ? " 🎃" : data.theme === "nonut" ? " · НЕДРОЧАБРЬ 🍆" : ""}
+                  СЕЗОН · {seasonTitle.toUpperCase()}{data.theme === "halloween" ? " 🎃" : data.theme === "nonut" ? " · НЕДРОЧАБРЬ 🍆" : data.theme === "xmas" ? " · РОЖДЕСТВО 🎄" : ""}
                 </Text>
                 <DotaRankBadge rankTier={data.rank_tier} leaderboardRank={data.leaderboard_rank} small />
               </View>
@@ -515,7 +518,7 @@ function QuestGroup({ theme, title, meta, quests, pool, blood, accent }: {
         const inactive = expanded && hasPool && q.active === false;
         return (
           <View key={q.id} style={{ flexDirection: "row", gap: 9, padding: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border, opacity: inactive ? 0.45 : q.done ? 0.7 : 1 }}>
-            <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10.5, width: 18, color: q.done ? theme.colors.accent : theme.colors.inkMuted }}>
+            <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10.5, width: 24, color: q.done ? theme.colors.accent : theme.colors.inkMuted }}>
               {q.done ? "✓" : String(q.num).padStart(2, "0")}
             </Text>
             <View style={{ flex: 1, minWidth: 0 }}>

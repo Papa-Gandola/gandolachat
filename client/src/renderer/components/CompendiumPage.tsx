@@ -9,6 +9,7 @@ import DotaRankBadge from "./DotaRankBadge";
 import { frameClass, frameStyle, CompBadge, CompStar, glowStyle, titleOf } from "./cosmetics";
 import HalloweenDecor from "./HalloweenDecor";
 import NonutDecor from "./NonutDecor";
+import XmasDecor from "./XmasDecor";
 import { Emoji } from "./Emoji";
 import { useDotaPlaying } from "../services/presence";
 import Icon, { Gas } from "./Icon";
@@ -311,6 +312,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             сезон · {seasonTitle}
             {data?.theme === "halloween" && <> · <Emoji e="🎃" /></>}
             {data?.theme === "nonut" && <> · недрочабрь <Emoji e="🍆" /></>}
+            {data?.theme === "xmas" && <> · рождество <Emoji e="🎄" /></>}
           </span>
         </div>
         <button style={{ ...s.closeBtn, ...mono, position: "relative", zIndex: 2, ...(isNeo ? { color: "var(--accent)" } : {}) }} onClick={onClose}>✕</button>
@@ -343,6 +345,10 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             {/* Ноябрь: «Держишься N дней» + календарь срывов (вместо паутины октября) */}
             {data.theme === "nonut" && data.abstinence && (
               <NonutDecor stats={data.abstinence} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
+            )}
+            {/* Декабрь: адвент-календарь со снегом (🎁 — катка, ⭐ — победа) */}
+            {data.theme === "xmas" && data.advent && (
+              <XmasDecor stats={data.advent} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
             )}
             {/* --- шапка прогресса --- */}
             <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>

@@ -108,13 +108,22 @@ export interface AbstinenceStats {
   games: number;
 }
 
+export interface AdventStats {
+  played: number[];       // номера дней месяца с хотя бы одной каткой
+  won: number[];          // дни с победой
+  today: number;
+  days_in_month: number;
+  games: number;
+}
+
 export interface CompendiumMe {
   linked: boolean;
   cosmetics?: CompendiumCosmetics;
   season: string;
-  theme?: string | null;       // "halloween" в октябре — паутина; "nonut" в ноябре — счётчик воздержания
+  theme?: string | null;       // "halloween" в октябре — паутина; "nonut" в ноябре — счётчик воздержания; "xmas" в декабре — адвент-календарь
   intro_version?: string;
   abstinence?: AbstinenceStats; // «Недрочабрь», рисуется при theme === "nonut"
+  advent?: AdventStats;         // «Рождество», рисуется при theme === "xmas"
   gas?: number;
   level?: number;
   level_progress?: number;
