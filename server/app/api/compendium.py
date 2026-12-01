@@ -120,6 +120,13 @@ async def _earned_titles(db: AsyncSession, user_id: int) -> list[str]:
     for t in await _champion_titles(db, user_id):
         if t not in titles:
             titles.append(t)
+    # «Ёлка года» — победитель голосования ёлок (compendium/tree.py), навсегда
+    from app.models import XmasContest
+    xmas = await db.execute(select(XmasContest.year).where(XmasContest.winner_user_id == user_id))
+    for (year,) in xmas.all():
+        t = f"Ёлка года {year}"
+        if t not in titles:
+            titles.append(t)
     return titles
 
 

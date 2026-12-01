@@ -120,6 +120,17 @@ async def lifespan(app: FastAPI):
         weekly_mod.week_recap, "cron", day_of_week="sun", hour=18, minute=0,
         misfire_grace_time=2 * 3600, coalesce=True, max_instances=1,
     )
+    # «Ёлка» Гандолиума: итог голосования и «пожар» 1 января 00:10 МСК
+    # (21:10 UTC 31 декабря) + догон при старте — джобстор in-memory.
+    from app.compendium import tree as xmas_tree_mod
+    scheduler.add_job(
+        xmas_tree_mod.resolve_contest, "cron", month=12, day=31, hour=21, minute=10,
+        misfire_grace_time=20 * 3600, coalesce=True, max_instances=1,
+    )
+    scheduler.add_job(
+        xmas_tree_mod.resolve_contest, "date",
+        run_date=datetime.now(timezone.utc) + timedelta(seconds=150),
+    )
     # «🎮 в Доте сейчас»: Steam presence раз в 2 мин (без STEAM_API_KEY спит).
     from app import steam_presence as presence_mod
     scheduler.add_job(
@@ -214,6 +225,8 @@ from app.api import polls as _polls
 app.include_router(_polls.router)
 from app.api import bugreport as _bugreport  # «Нашёл баг» — логи файлом в ЛС админу
 app.include_router(_bugreport.router)
+from app.api import tree as _tree  # «Ёлка» Гандолиума: магазин, подарки, голосование
+app.include_router(_tree.router)
 
 
 @app.websocket("/ws")
