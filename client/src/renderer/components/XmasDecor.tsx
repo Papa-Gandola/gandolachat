@@ -21,6 +21,61 @@ function plural(n: number, one: string, few: string, many: string): string {
 const GOLD = "#f5c242";
 const GREEN = "#2ecc71";
 const RED = "#ff4d4d";
+const BLUE = "#4da3ff";
+const BULBS = [RED, GOLD, GREEN, BLUE];
+
+// Гирлянда: провисающий провод на всю ширину (SVG растягивается) и лампочки
+// на нём — отдельными div'ами в процентах ширины, чтобы не растягивались.
+// Мигают по очереди; при prefers-reduced-motion горят ровно.
+export function XmasGarland({ count = 16, top = 0, height = 30 }: { count?: number; top?: number; height?: number }) {
+  const bulbs = Array.from({ length: count }, (_, i) => ({
+    left: ((i + 0.5) / count) * 100,
+    // провис провода: y = 6 + 10·sin(πt), лампочка висит на 6px ниже
+    y: 6 + 10 * Math.sin((Math.PI * (i + 0.5)) / count),
+    color: BULBS[i % BULBS.length],
+    delay: (i * 0.37) % 2.2,
+  }));
+  return (
+    <div aria-hidden style={{ position: "absolute", left: 0, right: 0, top, height, pointerEvents: "none", zIndex: 1 }}>
+      <style>{`
+        @keyframes gandola-bulb { 0%, 100% { opacity: 0.55; filter: brightness(0.9); } 50% { opacity: 1; filter: brightness(1.35); } }
+        @media (prefers-reduced-motion: reduce) { .gandola-bulb { animation: none !important; opacity: 0.9 !important; } }
+      `}</style>
+      <svg width="100%" height={height} viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0 }}>
+        <path d={`M 0 4 Q 500 ${4 + 24} 1000 4`} fill="none" stroke="var(--text-muted)" strokeWidth="1.5" opacity="0.7" />
+      </svg>
+      {bulbs.map((b, i) => (
+        <span
+          key={i}
+          className="gandola-bulb"
+          style={{
+            position: "absolute", left: `${b.left}%`, top: b.y, width: 8, height: 11, marginLeft: -4,
+            borderRadius: "50% 50% 55% 55%", background: b.color,
+            boxShadow: `0 0 6px 2px ${b.color}66, 0 0 12px ${b.color}44`,
+            animation: `gandola-bulb 2.2s ease-in-out ${b.delay}s infinite`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Сугроб по нижнему краю панели: две волны, вторая чуть темнее.
+export function Snowdrift({ height = 16 }: { height?: number }) {
+  return (
+    <svg
+      aria-hidden
+      width="100%"
+      height={height}
+      viewBox="0 0 1000 20"
+      preserveAspectRatio="none"
+      style={{ position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none", zIndex: 0, display: "block" }}
+    >
+      <path d="M 0 14 C 90 2, 170 18, 260 10 C 350 2, 430 20, 520 12 C 610 4, 700 18, 790 10 C 880 2, 950 14, 1000 8 L 1000 20 L 0 20 Z" fill="#f3f7ff" opacity="0.92" />
+      <path d="M 0 17 C 120 9, 200 20, 320 15 C 440 9, 520 20, 640 16 C 760 10, 860 20, 1000 14 L 1000 20 L 0 20 Z" fill="#dbe6fb" opacity="0.9" />
+    </svg>
+  );
+}
 
 // Снежинки: детерминированные позиции, чтобы не прыгали на каждый рендер
 const FLAKES = Array.from({ length: 14 }, (_, i) => ({
@@ -65,7 +120,8 @@ export default function XmasDecor({
     won.has(d) ? `${d} декабря — победа` : played.has(d) ? `${d} декабря — играл, без побед` : `${d} декабря`;
   const missed = cells.filter((d) => d < stats.today && !played.has(d)).length;
   return (
-    <div style={{ ...panelStyle, display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden" }}>
+    <div style={{ ...panelStyle, display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden", paddingBottom: 30 }}>
+      <Snowdrift height={18} />
       <style>{`
         @keyframes gandola-snow { 0% { transform: translateY(-20px) translateX(0); } 50% { transform: translateY(60px) translateX(8px); } 100% { transform: translateY(140px) translateX(-6px); } }
         @media (prefers-reduced-motion: reduce) { .gandola-flake { animation: none !important; } }

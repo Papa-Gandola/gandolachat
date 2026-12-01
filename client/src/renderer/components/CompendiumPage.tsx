@@ -9,7 +9,7 @@ import DotaRankBadge from "./DotaRankBadge";
 import { frameClass, frameStyle, CompBadge, CompStar, glowStyle, titleOf } from "./cosmetics";
 import HalloweenDecor from "./HalloweenDecor";
 import NonutDecor from "./NonutDecor";
-import XmasDecor from "./XmasDecor";
+import XmasDecor, { XmasGarland } from "./XmasDecor";
 import { Emoji } from "./Emoji";
 import { useDotaPlaying } from "../services/presence";
 import Icon, { Gas } from "./Icon";
@@ -304,6 +304,8 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
         {/* Октябрь: паутина по углам и паучок — тема приходит с сервера.
             Ноябрь («nonut»): счётчик воздержания — отдельной панелью ниже */}
         {data?.theme === "halloween" && <HalloweenDecor />}
+        {/* Декабрь: гирлянда с лампочками по верхнему краю шапки */}
+        {data?.theme === "xmas" && <XmasGarland />}
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, position: "relative", zIndex: 2 }}>
           <span style={{ ...s.title, ...mono, color: "var(--accent)", letterSpacing: "0.1em" }}>
             {isNeo ? "// ГАНДОЛИУМ" : <><Gas size={16} style={{ marginRight: 6 }} />ГАНДОЛИУМ</>}

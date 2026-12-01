@@ -6,7 +6,7 @@ import { Avatar } from "../../components/Avatar";
 import { DotaRankBadge } from "../../components/DotaRankBadge";
 import { HalloweenDecor } from "../../components/HalloweenDecor";
 import { NonutDecor } from "../../components/NonutDecor";
-import { XmasDecor } from "../../components/XmasDecor";
+import { XmasDecor, XmasGarland } from "../../components/XmasDecor";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
@@ -141,6 +141,8 @@ export function CompendiumScreen() {
       <View style={{ position: "relative", zIndex: 2 }}>
         <AppBar title={theme.decorate ? "// ГАНДОЛИУМ ⛽" : "⛽ Гандолиум"} />
         {data?.theme === "halloween" ? <HalloweenDecor /> : null}
+        {/* Декабрь: гирлянда с лампочками по нижнему краю шапки */}
+        {data?.theme === "xmas" ? <XmasGarland /> : null}
       </View>
       <ScrollView
         style={{ flex: 1 }}
