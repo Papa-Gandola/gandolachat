@@ -28,10 +28,12 @@ const BULBS = [RED, GOLD, GREEN, BLUE];
 // на нём — отдельными div'ами в процентах ширины, чтобы не растягивались.
 // Мигают по очереди; при prefers-reduced-motion горят ровно.
 export function XmasGarland({ count = 16, top = 0, height = 30 }: { count?: number; top?: number; height?: number }) {
+  // провис провода пропорционален высоте полосы: лампочка (11px) не должна
+  // свисать ниже контейнера и ложиться на текст под ним
+  const sag = Math.max(4, Math.min(12, height - 17));
   const bulbs = Array.from({ length: count }, (_, i) => ({
     left: ((i + 0.5) / count) * 100,
-    // провис провода: y = 6 + 10·sin(πt), лампочка висит на 6px ниже
-    y: 6 + 10 * Math.sin((Math.PI * (i + 0.5)) / count),
+    y: 4 + sag * Math.sin((Math.PI * (i + 0.5)) / count),
     color: BULBS[i % BULBS.length],
     delay: (i * 0.37) % 2.2,
   }));
@@ -42,7 +44,7 @@ export function XmasGarland({ count = 16, top = 0, height = 30 }: { count?: numb
         @media (prefers-reduced-motion: reduce) { .gandola-bulb { animation: none !important; opacity: 0.9 !important; } }
       `}</style>
       <svg width="100%" height={height} viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0 }}>
-        <path d={`M 0 4 Q 500 ${4 + 24} 1000 4`} fill="none" stroke="var(--text-muted)" strokeWidth="1.5" opacity="0.7" />
+        <path d={`M 0 4 Q 500 ${4 + 2 * sag} 1000 4`} fill="none" stroke="var(--text-muted)" strokeWidth="1.5" opacity="0.7" />
       </svg>
       {bulbs.map((b, i) => (
         <span

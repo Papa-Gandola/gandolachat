@@ -354,7 +354,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
               <XmasDecor stats={data.advent} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
             )}
             {/* --- шапка прогресса --- */}
-            <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap", position: "relative" }}>
+            <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden" }}>
               {xmas && <SnowCap />}
               <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 90 }}>
                 <span style={{ ...mono, fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.08em" }}>УРОВЕНЬ</span>
