@@ -24,7 +24,7 @@ from app.compendium.engine import (
 from app.compendium.quests import (
     BY_ID, QUESTS, ACTIVE_QUESTS, daily_rotation, weekly_rotation,
 )
-from app.compendium.themes import quest_name, theme_for, abstinence_stats
+from app.compendium.themes import quest_name, theme_for, abstinence_stats, advent_stats
 from app.compendium import poller
 
 router = APIRouter(prefix="/api/compendium", tags=["compendium"])
@@ -314,6 +314,9 @@ async def my_compendium(
         # «Недрочабрь»: дни с последнего срыва (10+ смертей) и календарь
         # срывов. Считается всегда, клиенты рисуют при theme == "nonut".
         "abstinence": abstinence_stats(ctx.rows, now),
+        # «Рождество»: адвент-календарь — дни с каткой / с победой. Считается
+        # всегда, клиенты рисуют при theme == "xmas".
+        "advent": advent_stats(ctx.rows, now),
         "gas": gas,
         "level": level_for_gas(gas, season),
         "level_progress": lp_cur,

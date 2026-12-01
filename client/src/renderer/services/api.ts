@@ -241,6 +241,14 @@ export interface AbstinenceStats {
   games: number;
 }
 
+export interface AdventStats {
+  played: number[];       // номера дней месяца, в которые была хотя бы одна катка
+  won: number[];          // дни с победой
+  today: number;          // сегодняшнее число (МСК)
+  days_in_month: number;
+  games: number;
+}
+
 export interface CompendiumMe {
   linked: boolean;
   cosmetics?: CompendiumCosmetics;
@@ -253,6 +261,9 @@ export interface CompendiumMe {
   // «Недрочабрь»: дни с последнего срыва (катка с 10+ смертями) и календарь
   // срывов — рисуется при theme === "nonut" (components/NonutDecor.tsx)
   abstinence?: AbstinenceStats;
+  // «Рождество»: адвент-календарь — дни с каткой / с победой; рисуется при
+  // theme === "xmas" (components/XmasDecor.tsx)
+  advent?: AdventStats;
   gas?: number;
   level?: number;
   level_progress?: number;

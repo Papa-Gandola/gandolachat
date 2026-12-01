@@ -178,6 +178,10 @@ class UserCtx:
         """Победы подряд на нежити («Тыквенный король»)."""
         return self._streak(m, lambda r: r.is_win and r.hero_id in UNDEAD_HEROES)
 
+    def pool_win_streak_ending_at(self, m, pool) -> int:
+        """Победы подряд на героях из пула («Снежный король» — зимние)."""
+        return self._streak(m, lambda r: r.is_win and r.hero_id in pool)
+
     # --- «Недрочабрь» (ноябрь 2026): серии без фида ---
     def low_death_streak_ending_at(self, m, max_deaths: int) -> int:
         """Катки подряд не больше чем с max_deaths смертями («Сухая неделя»)."""

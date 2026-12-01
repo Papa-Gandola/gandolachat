@@ -9,6 +9,7 @@ import DotaRankBadge from "./DotaRankBadge";
 import { frameClass, frameStyle, CompBadge, CompStar, glowStyle, titleOf } from "./cosmetics";
 import HalloweenDecor from "./HalloweenDecor";
 import NonutDecor from "./NonutDecor";
+import XmasDecor, { XmasGarland, SnowCap } from "./XmasDecor";
 import { Emoji } from "./Emoji";
 import { useDotaPlaying } from "../services/presence";
 import Icon, { Gas } from "./Icon";
@@ -92,6 +93,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
   const isNeo = theme === "neo";
   const mono = { fontFamily: "var(--font-mono)" };
   const [data, setData] = useState<CompendiumMe | null>(null);
+  const xmas = data?.theme === "xmas"; // декабрь: снежные шапки и гирлянды на секциях
   const [tab, setTab] = useState<"quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics">("quests");
   const [betsTick, setBetsTick] = useState(0);
   // Панель приза перечитывается по финальной карточке и в полночь МСК
@@ -303,6 +305,8 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
         {/* Октябрь: паутина по углам и паучок — тема приходит с сервера.
             Ноябрь («nonut»): счётчик воздержания — отдельной панелью ниже */}
         {data?.theme === "halloween" && <HalloweenDecor />}
+        {/* Декабрь: гирлянда с лампочками по верхнему краю шапки */}
+        {data?.theme === "xmas" && <XmasGarland />}
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, position: "relative", zIndex: 2 }}>
           <span style={{ ...s.title, ...mono, color: "var(--accent)", letterSpacing: "0.1em" }}>
             {isNeo ? "// ГАНДОЛИУМ" : <><Gas size={16} style={{ marginRight: 6 }} />ГАНДОЛИУМ</>}
@@ -311,6 +315,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             сезон · {seasonTitle}
             {data?.theme === "halloween" && <> · <Emoji e="🎃" /></>}
             {data?.theme === "nonut" && <> · недрочабрь <Emoji e="🍆" /></>}
+            {data?.theme === "xmas" && <> · рождество <Emoji e="🎄" /></>}
           </span>
         </div>
         <button style={{ ...s.closeBtn, ...mono, position: "relative", zIndex: 2, ...(isNeo ? { color: "var(--accent)" } : {}) }} onClick={onClose}>✕</button>
@@ -344,8 +349,13 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             {data.theme === "nonut" && data.abstinence && (
               <NonutDecor stats={data.abstinence} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
             )}
+            {/* Декабрь: адвент-календарь со снегом (🎁 — катка, ⭐ — победа) */}
+            {data.theme === "xmas" && data.advent && (
+              <XmasDecor stats={data.advent} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
+            )}
             {/* --- шапка прогресса --- */}
-            <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden" }}>
+              {xmas && <SnowCap />}
               <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 90 }}>
                 <span style={{ ...mono, fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.08em" }}>УРОВЕНЬ</span>
                 <span style={{ ...mono, fontSize: 30, fontWeight: 800, color: "var(--accent)", lineHeight: 1 }}>{data.level}</span>
@@ -415,11 +425,11 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
 
             {tab === "quests" && (
               <>
-                <QuestGroup isNeo={isNeo} title="ЕЖЕДНЕВКИ" meta={`ротация через ${fmtLeft(resetLeft)}`} quests={data.daily || []} pool={data.daily_pool} />
-                <QuestGroup isNeo={isNeo} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly || []} pool={data.weekly_pool} />
-                <QuestGroup isNeo={isNeo} title="МАРАФОНЫ СЕЗОНА" meta="висят весь месяц" quests={data.season_quests || []} />
-                <QuestGroup isNeo={isNeo} title="КОМАНДНЫЕ" meta="катки с людьми из чата — газ всем" quests={data.team || []} accent />
-                <QuestGroup isNeo={isNeo} title="АНТИ-АЧИВКИ" meta="выдаются сами, отказаться нельзя" quests={data.anti || []} blood />
+                <QuestGroup isNeo={isNeo} xmas={xmas} title="ЕЖЕДНЕВКИ" meta={`ротация через ${fmtLeft(resetLeft)}`} quests={data.daily || []} pool={data.daily_pool} />
+                <QuestGroup isNeo={isNeo} xmas={xmas} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly || []} pool={data.weekly_pool} />
+                <QuestGroup isNeo={isNeo} xmas={xmas} title="МАРАФОНЫ СЕЗОНА" meta="висят весь месяц" quests={data.season_quests || []} />
+                <QuestGroup isNeo={isNeo} xmas={xmas} title="КОМАНДНЫЕ" meta="катки с людьми из чата — газ всем" quests={data.team || []} accent />
+                <QuestGroup isNeo={isNeo} xmas={xmas} title="АНТИ-АЧИВКИ" meta="выдаются сами, отказаться нельзя" quests={data.anti || []} blood />
                 <p style={{ ...mono, color: "var(--text-muted)", fontSize: 11.5, marginTop: 16 }}>
                   📼 — нужен парс реплея (доезжает через пару минут после катки) ·
                   ещё есть 20 скрытых пасхалок — узнаешь, когда триггернёшь; открытые собираются во вкладке БИНГО 🔒
@@ -1425,7 +1435,7 @@ function TrophyChip({ t, isNeo }: { t: CompendiumTrophy; isNeo: boolean }) {
   );
 }
 
-function QuestGroup({ isNeo, title, meta, quests, pool, blood, accent }: {
+function QuestGroup({ isNeo, title, meta, quests, pool, blood, accent, xmas }: {
   isNeo: boolean;
   title: string;
   meta: string;
@@ -1433,6 +1443,7 @@ function QuestGroup({ isNeo, title, meta, quests, pool, blood, accent }: {
   pool?: CompendiumQuest[]; // полный пул с active-флагами → появляется разворот
   blood?: boolean;
   accent?: boolean;
+  xmas?: boolean;           // декабрь: гирлянда по верху заголовка секции
 }) {
   const mono = { fontFamily: "var(--font-mono)" };
   const edge = blood ? BLOOD : "var(--accent)";
@@ -1447,8 +1458,9 @@ function QuestGroup({ isNeo, title, meta, quests, pool, blood, accent }: {
       borderLeft: (blood || accent) ? `3px solid ${edge}` : "1px solid var(--border)",
       borderRadius: isNeo ? 0 : 8, overflow: "hidden",
     }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "10px 14px", background: "var(--bg-secondary)", borderBottom: "1px solid var(--border)", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ ...mono, fontWeight: 800, fontSize: 12.5, letterSpacing: "0.08em", color: blood ? BLOOD : "var(--accent)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: xmas ? "22px 14px 10px" : "10px 14px", background: "var(--bg-secondary)", borderBottom: "1px solid var(--border)", gap: 10, flexWrap: "wrap", position: "relative" }}>
+        {xmas && <XmasGarland count={12} height={20} />}
+        <span style={{ ...mono, fontWeight: 800, fontSize: 12.5, letterSpacing: "0.08em", color: blood ? BLOOD : "var(--accent)", position: "relative", zIndex: 2 }}>
           // {title}
         </span>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>

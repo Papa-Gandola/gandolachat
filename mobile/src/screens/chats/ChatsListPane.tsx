@@ -7,6 +7,11 @@ import { Chip } from "../../components/Chip";
 import { IconBtn } from "../../components/IconBtn";
 import { PlusIcon, SearchIcon, SettingsIcon } from "../../components/icons";
 import { ScreenContainer } from "../../components/ScreenContainer";
+import { XmasGarland } from "../../components/XmasDecor";
+
+// Декабрь по часам телефона: гирлянда под шапкой списка чатов (сезонная
+// тема Гандолиума живёт на сервере, для списка хватит календаря)
+const DECEMBER = new Date().getMonth() === 11;
 import { ChatsStackParamList } from "../../navigation/types";
 import { apiErrorMessage, notesApi } from "../../services/api";
 import { useChats } from "../../services/useChats";
@@ -67,6 +72,7 @@ export function ChatsListPane({ onOpenChat, onOpenSearch, onOpenNewChat, activeC
 
   return (
     <ScreenContainer>
+      <View style={{ position: "relative", zIndex: 2, paddingBottom: DECEMBER ? 14 : 0 }}>
       <AppBar
         title="GandolaChat"
         sub={chats.length ? `${onlineFriends} / ${dms.length} онлайн` : theme.decorate ? "загрузка..." : "Загрузка..."}
@@ -85,6 +91,8 @@ export function ChatsListPane({ onOpenChat, onOpenSearch, onOpenNewChat, activeC
           </View>
         }
       />
+      {DECEMBER ? <XmasGarland bottom={-2} height={24} /> : null}
+      </View>
 
       <View style={{ height: 44 }}>
         <ScrollView

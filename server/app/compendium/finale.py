@@ -136,7 +136,7 @@ async def _finalize_one(db, season: str) -> None:
         ],
     }
     # Тема сезона (октябрь — хеллоуин, ноябрь — «Недрочабрь»): клиенты
-    # дописывают 🎃/🍆 к заголовку карточки итогов (ChatArea/ChatScreen,
+    # дописывают 🎃/🍆/🎄 к заголовку карточки итогов (ChatArea/ChatScreen,
     # kind=season_final)
     from app.compendium.themes import theme_for
     if theme_for(season):
