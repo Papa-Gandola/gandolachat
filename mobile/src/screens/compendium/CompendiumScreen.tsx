@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 
 import { AppBar } from "../../components/AppBar";
 import { Avatar } from "../../components/Avatar";
 import { DotaRankBadge } from "../../components/DotaRankBadge";
 import { HalloweenDecor } from "../../components/HalloweenDecor";
 import { NonutDecor } from "../../components/NonutDecor";
-import { XmasDecor, XmasGarland } from "../../components/XmasDecor";
+import { XmasDecor, XmasGarland, SnowCap } from "../../components/XmasDecor";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
@@ -172,7 +172,8 @@ export function CompendiumScreen() {
             {/* Декабрь («xmas»): адвент-календарь — 🎁 катка, ⭐ победа */}
             {data.theme === "xmas" && data.advent ? <XmasDecor stats={data.advent} /> : null}
             {/* Шапка прогресса */}
-            <View style={{ margin: 14, padding: 14, backgroundColor: theme.colors.bgElev, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, gap: 10 }}>
+            <View style={{ margin: 14, padding: 14, backgroundColor: theme.colors.bgElev, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, gap: 10, overflow: "hidden" }}>
+              {data.theme === "xmas" ? <SnowCap /> : null}
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, color: theme.colors.inkMuted, letterSpacing: 1 }}>
                   СЕЗОН · {seasonTitle.toUpperCase()}{data.theme === "halloween" ? " 🎃" : data.theme === "nonut" ? " · НЕДРОЧАБРЬ 🍆" : data.theme === "xmas" ? " · РОЖДЕСТВО 🎄" : ""}
@@ -293,11 +294,11 @@ export function CompendiumScreen() {
             <View style={{ padding: 14, gap: 14 }}>
               {tab === "quests" && (
                 <>
-                  <QuestGroup theme={theme} title="ЕЖЕДНЕВКИ" meta="ротация в полночь МСК" quests={data.daily ?? []} pool={data.daily_pool} />
-                  <QuestGroup theme={theme} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly ?? []} pool={data.weekly_pool} />
-                  <QuestGroup theme={theme} title="МАРАФОНЫ СЕЗОНА" meta="весь месяц" quests={data.season_quests ?? []} />
-                  <QuestGroup theme={theme} title="КОМАНДНЫЕ" meta="катки с людьми из чата" quests={data.team ?? []} accent />
-                  <QuestGroup theme={theme} title="АНТИ-АЧИВКИ" meta="выдаются сами" quests={data.anti ?? []} blood />
+                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="ЕЖЕДНЕВКИ" meta="ротация в полночь МСК" quests={data.daily ?? []} pool={data.daily_pool} />
+                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly ?? []} pool={data.weekly_pool} />
+                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="МАРАФОНЫ СЕЗОНА" meta="весь месяц" quests={data.season_quests ?? []} />
+                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="КОМАНДНЫЕ" meta="катки с людьми из чата" quests={data.team ?? []} accent />
+                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="АНТИ-АЧИВКИ" meta="выдаются сами" quests={data.anti ?? []} blood />
                   <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10.5, color: theme.colors.inkMuted, lineHeight: 15 }}>
                     📼 — нужен парс реплея (доезжает чуть позже катки) · ещё есть 20 скрытых пасхалок — узнаешь, когда триггернёшь; открытые собираются во вкладке БИНГО 🔒
                   </Text>
@@ -485,7 +486,7 @@ export function CompendiumScreen() {
   );
 }
 
-function QuestGroup({ theme, title, meta, quests, pool, blood, accent }: {
+function QuestGroup({ theme, title, meta, quests, pool, blood, accent, xmas }: {
   theme: ThemeT;
   title: string;
   meta: string;
@@ -493,15 +494,18 @@ function QuestGroup({ theme, title, meta, quests, pool, blood, accent }: {
   pool?: CompendiumQuest[];
   blood?: boolean;
   accent?: boolean;
+  xmas?: boolean; // декабрь: гирлянда по верху заголовка секции
 }) {
   const [expanded, setExpanded] = useState(false);
+  const { width: screenW } = useWindowDimensions();
   if (!quests.length) return null;
   const hasPool = !!pool?.length && pool.length > quests.length;
   const items = hasPool && expanded ? pool! : quests;
   const edge = blood ? BLOOD : theme.colors.accent;
   return (
     <View style={{ borderWidth: 1, borderColor: theme.colors.border, borderLeftWidth: blood || accent ? 3 : 1, borderLeftColor: blood || accent ? edge : theme.colors.border, borderRadius: theme.radius.md, overflow: "hidden" }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 10, backgroundColor: theme.colors.bgElev, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 8 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 10, paddingTop: xmas ? 20 : 10, backgroundColor: theme.colors.bgElev, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 8, overflow: "hidden" }}>
+        {xmas ? <XmasGarland top={-4} height={20} width={screenW - 30} /> : null}
         <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, color: blood ? BLOOD : theme.colors.accent }}>
           // {title}
         </Text>

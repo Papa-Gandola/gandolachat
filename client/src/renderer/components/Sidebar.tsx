@@ -6,6 +6,11 @@ import { filePreview, markerPreview } from "../services/markers";
 import { applyTheme, getTheme, Theme, useTheme, getNeoColors, saveNeoColors, resetNeoColors, DEFAULT_NEO_COLORS } from "../services/theme";
 import Icon from "./Icon";
 import { PreviewText } from "./Emoji";
+import { XmasGarland } from "./XmasDecor";
+
+// Декабрь по часам клиента: гирлянда над списком чатов (сезонная тема
+// Гандолиума живёт на сервере, но для сайдбара хватит календаря)
+const DECEMBER = new Date().getMonth() === 11;
 
 // Пункт меню: линейная иконка + подпись (стиль «Б» — без эмодзи-кнопок)
 const mi = (name: React.ComponentProps<typeof Icon>["name"]) => <Icon name={name} size={14} style={{ marginRight: 7 }} />;
@@ -409,13 +414,15 @@ export default function Sidebar({
   return (
     <div style={{ ...s.root, width }}>
       {/* Header */}
-      <div style={s.header}>
+      <div style={{ ...s.header, position: "relative", ...(DECEMBER ? { paddingTop: 22 } : {}) }}>
+        {/* Декабрь: гирлянда над списком чатов (по часам клиента, без сервера) */}
+        {DECEMBER && <XmasGarland count={7} height={18} />}
         {isNeo ? (
-          <span style={{ ...s.headerTitle, ...mono }}>
+          <span style={{ ...s.headerTitle, ...mono, position: "relative", zIndex: 2 }}>
             Gandola<span style={{ color: "var(--accent)" }}>Chat</span>
           </span>
         ) : (
-          <span style={s.headerTitle}>GandolaChat</span>
+          <span style={{ ...s.headerTitle, position: "relative", zIndex: 2 }}>GandolaChat</span>
         )}
         {onOpenNotes && (
           <button

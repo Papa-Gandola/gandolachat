@@ -8,16 +8,17 @@ const BULBS = ["#ff4d4d", "#f5c242", "#2ecc71", "#4da3ff"];
 
 // Гирлянда: провисающий провод и лампочки по всей ширине экрана (без
 // мигания — RN без лишних анимаций). Кладётся поверх шапки, как паутина.
-export function XmasGarland({ height = 28, bottom = -6 }: { height?: number; bottom?: number }) {
+export function XmasGarland({ height = 28, bottom = -6, top, width: widthProp }: { height?: number; bottom?: number; top?: number; width?: number }) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
-  const count = Math.max(8, Math.round(width / 34));
+  const { width: screenW } = useWindowDimensions();
+  const width = widthProp ?? screenW;
+  const count = Math.max(6, Math.round(width / 34));
   const bulbs = Array.from({ length: count }, (_, i) => {
     const t = (i + 0.5) / count;
     return { x: t * width, y: 5 + 9 * Math.sin(Math.PI * t) + 5, color: BULBS[i % BULBS.length] };
   });
   return (
-    <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom, height, zIndex: 3 }}>
+    <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, ...(top !== undefined ? { top } : { bottom }), height, zIndex: 3 }}>
       <Svg width={width} height={height}>
         <Path d={`M 0 3 Q ${width / 2} ${3 + 20} ${width} 3`} stroke={theme.colors.inkMuted} strokeWidth={1.5} fill="none" opacity={0.7} />
         {bulbs.map((b, i) => (
@@ -25,6 +26,16 @@ export function XmasGarland({ height = 28, bottom = -6 }: { height?: number; bot
         ))}
       </Svg>
     </View>
+  );
+}
+
+// Снежная шапка по верхнему краю панели (панель — overflow: hidden)
+export function SnowCap({ height = 13 }: { height?: number }) {
+  const { width } = useWindowDimensions();
+  return (
+    <Svg width={width} height={height} viewBox="0 0 1000 12" preserveAspectRatio="none" pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, zIndex: 2 }}>
+      <Path d="M 0 0 L 1000 0 L 1000 4 C 960 10, 930 3, 890 7 C 850 12, 820 4, 780 6 C 740 9, 700 3, 660 8 C 620 12, 580 4, 540 6 C 500 9, 460 3, 420 7 C 380 12, 340 4, 300 6 C 260 9, 220 3, 180 8 C 140 12, 100 4, 60 6 C 30 8, 10 5, 0 4 Z" fill="#f3f7ff" opacity={0.9} />
+    </Svg>
   );
 }
 

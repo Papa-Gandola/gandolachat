@@ -60,6 +60,23 @@ export function XmasGarland({ count = 16, top = 0, height = 30 }: { count?: numb
   );
 }
 
+// Снежная шапка по верхнему краю панели: белая неровная кромка с
+// «сосульками»-наплывами. Панель должна быть position: relative.
+export function SnowCap({ height = 13 }: { height?: number }) {
+  return (
+    <svg
+      aria-hidden
+      width="100%"
+      height={height}
+      viewBox="0 0 1000 12"
+      preserveAspectRatio="none"
+      style={{ position: "absolute", left: 0, right: 0, top: 0, pointerEvents: "none", zIndex: 1, display: "block" }}
+    >
+      <path d="M 0 0 L 1000 0 L 1000 4 C 960 10, 930 3, 890 7 C 850 12, 820 4, 780 6 C 740 9, 700 3, 660 8 C 620 12, 580 4, 540 6 C 500 9, 460 3, 420 7 C 380 12, 340 4, 300 6 C 260 9, 220 3, 180 8 C 140 12, 100 4, 60 6 C 30 8, 10 5, 0 4 Z" fill="#f3f7ff" opacity="0.9" />
+    </svg>
+  );
+}
+
 // Сугроб по нижнему краю панели: две волны, вторая чуть темнее.
 export function Snowdrift({ height = 16 }: { height?: number }) {
   return (
