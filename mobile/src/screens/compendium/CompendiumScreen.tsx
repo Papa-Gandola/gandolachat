@@ -7,6 +7,7 @@ import { DotaRankBadge } from "../../components/DotaRankBadge";
 import { HalloweenDecor } from "../../components/HalloweenDecor";
 import { NonutDecor } from "../../components/NonutDecor";
 import { XmasDecor, XmasGarland, SnowCap } from "../../components/XmasDecor";
+import { XmasTreeTab } from "./XmasTreeTab";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
@@ -20,7 +21,7 @@ import { BingoGrid } from "./BingoGrid";
 import { CARD_BACK_LABELS, CardBackFace } from "../../components/CardBack";
 
 type ThemeT = ReturnType<typeof useTheme>;
-type TabKey = "quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics";
+type TabKey = "quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics" | "tree";
 
 const BLOOD = "#ff6a5e";
 const GOLD = "#ffd24a";
@@ -265,6 +266,8 @@ export function CompendiumScreen() {
                   ["bingo", "БИНГО"],
                   ["cosmetics", "КОСМЕТИКА"],
                   ["archive", "АРХИВ"],
+                  // «ЁЛКА» — в декабре (тема xmas) и в январе (сгоревшая + архив)
+                  ...((data.theme === "xmas" || new Date().getMonth() === 0) ? [["tree", "ЁЛКА 🎄"]] : []),
                 ] as [TabKey, string][]
               ).map(([key, label]) => (
                 <Pressable
@@ -425,6 +428,7 @@ export function CompendiumScreen() {
               )}
 
               {tab === "bingo" && <BingoGrid cells={data.bingo} />}
+              {tab === "tree" && <XmasTreeTab myId={auth.user?.id ?? 0} />}
 
               {tab === "trophies" && (
                 <View style={{ gap: 6 }}>

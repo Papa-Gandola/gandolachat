@@ -771,6 +771,57 @@ print-логи видны в `docker compose logs` с опозданием (не
   read-only блок в CompendiumScreen (виден только когда drawn или есть
   last; 404 старого сервера — блока нет). Строка приза — и в карточке
   season_final (ChatArea/ChatScreen). Тест: scratchpad `test_prizes.py`.
+- `tree.py` + `api/tree.py` — **«Ёлка»** (хозяин 01.12: «ёлку
+  куда-нибудь, менять на разные, наряжать игрушками: за достижения, за
+  задания, за газ»; ответы: своя у каждого; игрушки за задания сезона +
+  за газ + за уровень и трофеи + подарки друзьям; свободная развеска;
+  голосование «Ёлка года» в конце декабря, приз — титул + золотая
+  игрушка; 1 января ёлки сгорают, ёлка победителя в архиве). Миграция
+  0018: `xmas_trees` (user+year unique, `tree_type`, `layout` JSON
+  `[{uid, key, x, y, from_id?, from_name?}]`, x/y — доли 0..1, `burned`,
+  `archived`), `xmas_ornaments` (экземпляры: shop / gift / tree /
+  contest, одна строка = одна штука), `xmas_votes` (год+голосующий
+  unique), `xmas_contests` (год unique, победитель). Каталог в коде:
+  `TREE_TYPES` (ель 0, сосна 60, туя 90, пихта 120, пальма 200, кактус
+  200 ⛽), `ORNAMENTS` 48 шт. с источником shop (цена) / quest (id
+  декабрьского задания: d120→⛄, x129→👑…) / cat (любое задание
+  категории за сезон: daily 🟠, anti 🪨…) / level (5…30: 🍬👼🌙☄️🦌💎) /
+  title (Рампага 🌟, Безупречный 😇, Чемпион 🏆, Жесть 🔥, Ливер 💀, Дно
+  недели 💩…); золотая `gold_<год>` 🏅 только победителю. **Открытия НЕ
+  хранятся** — `unlocked_keys()` считает из QuestCompletion сезона
+  `<год>-12`, `comp_max_level` и титулов (uid = key); купленные/подарки
+  — строки (uid = `i<id>`). `validate_layout`: только свои uid, подарки
+  (from_id) снять нельзя (вернутся из prev_layout), 0..1, ≤60.
+  Подарок = покупка игрушки другу (цена + `GIFT_FEE`=10) → экземпляр у
+  получателя + сразу в его `layout` случайной точкой + пуш. Фазы
+  `phase()`: decorate (1–29.12) / voting (30–31.12, `VOTE_DAY_FROM`) /
+  burned (январь: `tree_year()` = прошлый год) / off; PUT/buy/gift только
+  в decorate|voting, vote только в voting. `resolve_contest()` — cron
+  31.12 21:10 UTC (= 1 января 00:10 МСК) + догон при старте через 150с
+  (идемпотентно по XmasContest): победитель по голосам, тай-брейк
+  больше игрушек, затем раньше обновлялся; все ёлки года burned, у
+  победителя archived + `gold_<год>` + титул «Ёлка года <год>» (его
+  добавляет `api/compendium._earned_titles` из XmasContest) + текст в
+  компендиум-чаты от имени победителя. API `/api/compendium/tree`: GET
+  (состояние: tree, collection с `placed`, catalog с `unlocked`, trees с
+  `owned`, gas, vote, contest), PUT (tree_type/layout), POST /buy
+  (`tree:<key>`|`orn:<key>`, газ через `bets.try_debit` текущего сезона),
+  POST /gift, GET /gallery (все ёлки года + `without_tree` для подарков;
+  голоса видны только после итога), GET /archive (archived), GET
+  /user/{id}, POST /vote (за себя 400, без ёлки 404, переголосовать
+  можно). Клиенты: десктоп `components/XmasTree.tsx` (`TreeCanvas` — SVG
+  ёлка по типу 300×400 + игрушки `<Emoji>` абсолютно поверх, drag
+  pointer-событиями, двойной клик — снять, сохранение PUT с дебаунсом
+  500мс; `XmasTreeTab` — секции МОЯ ЁЛКА / МАГАЗИН (купить, подарить
+  через select друга) / ЁЛКИ ДРУЗЕЙ (смотреть, голосовать) / АРХИВ;
+  пожар — 🔥 CSS-анимацией + серая ёлка), вкладка «ЁЛКА 🎄» в
+  CompendiumPage видна при theme xmas ИЛИ в январе по часам клиента;
+  мобилка `screens/compendium/XmasTreeTab.tsx` — то же на
+  react-native-svg, drag через PanResponder, двойной тап — снять,
+  модалки для чужой ёлки и выбора кому дарить. Тест: scratchpad
+  `test_tree_api.py` (45: открытия, покупки, валидация раскладки,
+  подарок не снять, галерея, фазы голосования, итог/пожар/архив/титул,
+  идемпотентность), `pw/shot_tree.js` (десктоп + PWA).
 - `app/opendota.py` — клиент: **строго IPv4** (`local_address="0.0.0.0"` —
   лечит зависший IPv6 VPS), таймауты connect=5/read=25, retries=2.
   resolve_link_input: /profiles/id64, /id/vanity (нужен STEAM_API_KEY),
@@ -795,7 +846,9 @@ print-логи видны в `docker compose logs` с опозданием (не
   0016 users.comp_extra (JSON) + срез comp_max_level до 12 (октябрь-2026:
   новая шкала и косметика 13–30 — старые «сороковые» не должны получить
   всё даром; что было открыто ≤12, остаётся),
-  0017 users.is_bot (бот с нейросетью, app/ai.py).
+  0017 users.is_bot (бот с нейросетью, app/ai.py),
+  0018 xmas_trees / xmas_ornaments / xmas_votes / xmas_contests («Ёлка»,
+  app/compendium/tree.py).
   Только добавления; прогоняются сами на старте.
 
 ## Клиент десктоп (`client/`, Electron + React + Vite)
@@ -1745,6 +1798,12 @@ v2.3.15, `public/favicon.ico` удалён (снова генерится из a
 без БД: предикаты зовутся напрямую через `BY_ID[id].check` — ежедневки/
 недельки в evaluate_match ходят только через ротацию), `test_december_api.py`
 (11, /me: тема, advent, шкурки, бинго без ноябрьских), `pw/shot_december.js`.
+PR #96 смержен и выпущен v2.3.20; «ещё гирлянд и сугробов» + «чуть
+больше» + новый ролик — там же. **«Ёлка»** (хозяин 01.12, см. раздел
+`tree.py`) — ветка `claude/hopeful-mccarthy-CNAWA-tree` от main:
+сервер (миграция 0018) + десктоп 2.3.21 + мобилка по OTA (CHANGELOG_ID
+2026-12-02). Деплой: сервер по таблице, тег v2.3.21, PWA по команде из
+таблицы, натив — OTA сам.
 Осталось:
 0. **Rust по аналогии с Дотой** (вопрос хозяина 23.11, не решено): у Раста
    нет OpenDota; источники — Steam-присутствие (gameid 252490, тот же

@@ -10,6 +10,7 @@ import { frameClass, frameStyle, CompBadge, CompStar, glowStyle, titleOf } from 
 import HalloweenDecor from "./HalloweenDecor";
 import NonutDecor from "./NonutDecor";
 import XmasDecor, { XmasGarland, SnowCap } from "./XmasDecor";
+import XmasTreeTab from "./XmasTree";
 import { Emoji } from "./Emoji";
 import { useDotaPlaying } from "../services/presence";
 import Icon, { Gas } from "./Icon";
@@ -94,7 +95,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
   const mono = { fontFamily: "var(--font-mono)" };
   const [data, setData] = useState<CompendiumMe | null>(null);
   const xmas = data?.theme === "xmas"; // декабрь: снежные шапки и гирлянды на секциях
-  const [tab, setTab] = useState<"quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics">("quests");
+  const [tab, setTab] = useState<"quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics" | "tree">("quests");
   const [betsTick, setBetsTick] = useState(0);
   // Панель приза перечитывается по финальной карточке и в полночь МСК
   // (подсказки открываются 8/15/22-го — на открытом экране иначе не появятся)
@@ -385,7 +386,9 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
 
             {/* --- вкладки --- */}
             <div style={{ display: "flex", gap: 6, margin: "18px 0 14px", flexWrap: "wrap" }}>
-              {([["quests", "ЗАДАНИЯ"], ["season", "СЕЗОН"], ["bets", "СТАВКИ"], ["trophies", "ТРОФЕИ"], ["bingo", "БИНГО"], ["cosmetics", "КОСМЕТИКА"], ["archive", "АРХИВ"]] as const).map(([key, label]) => (
+              {/* «ЁЛКА» — в декабре (тема xmas) и в январе (сгоревшая + архив) */}
+              {([["quests", "ЗАДАНИЯ"], ["season", "СЕЗОН"], ["bets", "СТАВКИ"], ["trophies", "ТРОФЕИ"], ["bingo", "БИНГО"], ["cosmetics", "КОСМЕТИКА"], ["archive", "АРХИВ"],
+                ...((xmas || new Date().getMonth() === 0) ? [["tree", "ЁЛКА 🎄"]] : [])] as [typeof tab, string][]).map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => {
@@ -583,6 +586,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             )}
 
             {tab === "bingo" && <BingoTab isNeo={isNeo} cells={data.bingo} />}
+            {tab === "tree" && <XmasTreeTab isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} myId={currentUser.id} />}
 
             {tab === "trophies" && (
               <div style={s.panel(isNeo)}>
