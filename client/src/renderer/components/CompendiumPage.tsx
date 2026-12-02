@@ -872,6 +872,33 @@ function BetsTab({ isNeo, refreshTick, currentUserId }: {
   );
 }
 
+// Строка косметики. НА УРОВНЕ МОДУЛЯ: объявленная внутри CosmeticsTab она
+// была новым типом компонента на каждый рендер — каждая буква в поле
+// «Свой титул» (setState) перемонтировала строку вместе с <input>, фокус
+// слетал, титул набирался по одной букве (жалоба друзей хозяина, 02.12).
+// trophy: разблокировка не уровнем, а местом в финале сезона — строка
+// видна всегда, замки́ на самих кнопках.
+function Row({ lvl, need, name, desc, children, trophy }: {
+  lvl: number; need: number; name: React.ReactNode; desc: string; children?: React.ReactNode; trophy?: boolean;
+}) {
+  const mono = { fontFamily: "var(--font-mono)" };
+  const locked = !trophy && lvl < need;
+  return (
+    <div style={{ display: "flex", gap: 14, padding: "13px 14px", borderBottom: "1px solid var(--border)", alignItems: "flex-start", opacity: locked ? 0.75 : 1 }}>
+      <span style={{ ...mono, fontSize: 11, fontWeight: 800, minWidth: 44, color: locked ? "var(--text-muted)" : "var(--accent)", paddingTop: 3 }}>
+        {trophy ? "🏆" : locked ? <><Icon name="lock" size={11} style={{ marginRight: 3 }} />{need}</> : `ур.${need}`}
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ ...mono, fontWeight: 700, fontSize: 13, color: "var(--text-primary)" }}>{name}</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 8px" }}>
+          {locked ? `Откроется на уровне ${need} · ${desc}` : desc}
+        </div>
+        {!locked && children}
+      </div>
+    </div>
+  );
+}
+
 function CosmeticsTab({ isNeo, cos, onSaved }: {
   isNeo: boolean;
   cos: CompendiumCosmetics;
@@ -911,26 +938,6 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
     opacity: locked ? 0.55 : 1,
   });
 
-  // trophy: разблокировка не уровнем, а местом в финале сезона — строка
-  // видна всегда, замки́ на самих кнопках
-  function Row({ need, name, desc, children, trophy }: { need: number; name: React.ReactNode; desc: string; children?: React.ReactNode; trophy?: boolean }) {
-    const locked = !trophy && lvl < need;
-    return (
-      <div style={{ display: "flex", gap: 14, padding: "13px 14px", borderBottom: "1px solid var(--border)", alignItems: "flex-start", opacity: locked ? 0.75 : 1 }}>
-        <span style={{ ...mono, fontSize: 11, fontWeight: 800, minWidth: 44, color: locked ? "var(--text-muted)" : "var(--accent)", paddingTop: 3 }}>
-          {trophy ? "🏆" : locked ? <><Icon name="lock" size={11} style={{ marginRight: 3 }} />{need}</> : `ур.${need}`}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...mono, fontWeight: 700, fontSize: 13, color: "var(--text-primary)" }}>{name}</div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 8px" }}>
-            {locked ? `Откроется на уровне ${need} · ${desc}` : desc}
-          </div>
-          {!locked && children}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: isNeo ? 0 : 8, overflow: "hidden" }}>
       <div style={{ padding: "10px 14px", background: "var(--bg-secondary)", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
@@ -940,7 +947,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </span>
       </div>
 
-      <Row need={U.badge ?? 2} name={<>Значок <Gas size={12} /> у ника</>} desc="Виден в чате, списке участников и профиле">
+      <Row lvl={lvl} need={U.badge ?? 2} name={<>Значок <Gas size={12} /> у ника</>} desc="Виден в чате, списке участников и профиле">
         <div style={{ display: "flex", gap: 6 }}>
           <button style={chip(cos.badge, false)} onClick={() => save({ badge: !cos.badge })} disabled={busy}>
             {cos.badge ? (isNeo ? "[ВКЛ]" : "Вкл") : (isNeo ? "[ВЫКЛ]" : "Выкл")}
@@ -949,7 +956,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
       </Row>
 
       {/* trophy: чемпион сезона носит свой титул с любого уровня (сервер пускает) */}
-      <Row need={U.title ?? 4} trophy={lvl < (U.title ?? 4) && !!cos.podium_frames?.gold} name="Титул под ником" desc="Из заработанных — прожарочные тоже считаются">
+      <Row lvl={lvl} need={U.title ?? 4} trophy={lvl < (U.title ?? 4) && !!cos.podium_frames?.gold} name="Титул под ником" desc="Из заработанных — прожарочные тоже считаются">
         {cos.earned_titles.length === 0 ? (
           <span style={{ ...mono, fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>
             Пока ни одного титула — закрывай громкие задания
@@ -967,7 +974,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         )}
       </Row>
 
-      <Row need={U.color ?? 6} name="Цвет ника" desc="Палитра Гандолы — виден всем в чате">
+      <Row lvl={lvl} need={U.color ?? 6} name="Цвет ника" desc="Палитра Гандолы — виден всем в чате">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <button style={chip(!cos.color, false)} onClick={() => save({ color: "" })} disabled={busy}>обычный</button>
           {cos.palette.map((c) => (
@@ -1008,7 +1015,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         )}
       </Row>
 
-      <Row need={U.frame_lime ?? 8} name="Рамка аватарки" desc="Лаймовая — «ветеран сезона», переливающаяся — 12-й, легендарная — 25-й">
+      <Row lvl={lvl} need={U.frame_lime ?? 8} name="Рамка аватарки" desc="Лаймовая — «ветеран сезона», переливающаяся — 12-й, легендарная — 25-й">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button style={chip(!cos.frame, false)} onClick={() => save({ frame: "" })} disabled={busy}>без рамки</button>
           <button style={chip(cos.frame === "lime", false)} onClick={() => save({ frame: "lime" })} disabled={busy}>лаймовая</button>
@@ -1031,7 +1038,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row trophy need={0} name="Рамки подиума" desc="За место в финале сезона — остаются навсегда">
+      <Row lvl={lvl} trophy need={0} name="Рамки подиума" desc="За место в финале сезона — остаются навсегда">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {/* Снять подиумную рамку можно и до 8 уровня — «без рамки» из
               строки выше в этом случае спрятана замком */}
@@ -1058,12 +1065,12 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row need={U.dota_gold ?? 10} name="Золотой /dota" desc="Твой зов «Газуем в дотан» — с короной и золотой рамкой. Включается сам.">
+      <Row lvl={lvl} need={U.dota_gold ?? 10} name="Золотой /dota" desc="Твой зов «Газуем в дотан» — с короной и золотой рамкой. Включается сам.">
         <span style={{ ...mono, fontSize: 12, color: GOLD }}>👑 активен — просто напиши /dota</span>
       </Row>
 
       {/* --- Октябрь 2026: уровни 13–30 --- */}
-      <Row need={U.badge_emoji ?? 13} name="Свой значок у ника" desc="Вместо ⛽ — из набора; виден в чате, списке и таблице сезона">
+      <Row lvl={lvl} need={U.badge_emoji ?? 13} name="Свой значок у ника" desc="Вместо ⛽ — из набора; виден в чате, списке и таблице сезона">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <button style={chip(!ex.badge_emoji, false)} onClick={() => save({ extra: { badge_emoji: "" } })} disabled={busy}>
             {cos.badge ? <>обычный <Gas size={11} /></> : "без значка"}
@@ -1081,7 +1088,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row need={U.card_back ?? 16} name="Рубашка карт в покере" desc="Соперники видят твои закрытые карты с ней — за столом на компе и в телефоне">
+      <Row lvl={lvl} need={U.card_back ?? 16} name="Рубашка карт в покере" desc="Соперники видят твои закрытые карты с ней — за столом на компе и в телефоне">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <button style={chip(!ex.card_back, false)} onClick={() => save({ extra: { card_back: "" } })} disabled={busy}>обычная</button>
           {(cos.card_backs ?? []).map((b) => (
@@ -1097,7 +1104,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
           ))}
         </div>
       </Row>
-      <Row need={U.glow ?? 15} name="Свечение ника" desc="Ник светится цветом ника (или акцентом) — в чате и списках">
+      <Row lvl={lvl} need={U.glow ?? 15} name="Свечение ника" desc="Ник светится цветом ника (или акцентом) — в чате и списках">
         <div style={{ display: "flex", gap: 6 }}>
           <button style={chip(!!ex.glow, false)} onClick={() => save({ extra: { glow: !ex.glow } })} disabled={busy}>
             {ex.glow ? (isNeo ? "[ВКЛ]" : "Вкл") : (isNeo ? "[ВЫКЛ]" : "Выкл")}
@@ -1105,7 +1112,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row need={U.bubble ?? 17} name="Обводка сообщений" desc="Цветная рамка вокруг твоих пузырей — видят все">
+      <Row lvl={lvl} need={U.bubble ?? 17} name="Обводка сообщений" desc="Цветная рамка вокруг твоих пузырей — видят все">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <button style={chip(!ex.bubble, false)} onClick={() => save({ extra: { bubble: "" } })} disabled={busy}>без обводки</button>
           {allColors.map((c) => (
@@ -1124,7 +1131,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row need={U.custom_title ?? 19} name="Свой титул" desc="Любой текст до 20 символов — важнее заработанного">
+      <Row lvl={lvl} need={U.custom_title ?? 19} name="Свой титул" desc="Любой текст до 20 символов — важнее заработанного">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <input
             value={customTitle}
@@ -1142,7 +1149,7 @@ function CosmeticsTab({ isNeo, cos, onSaved }: {
         </div>
       </Row>
 
-      <Row need={U.star ?? 30} name="Звезда легенды" desc="⭐ после ника — потолок Гандолиума">
+      <Row lvl={lvl} need={U.star ?? 30} name="Звезда легенды" desc="⭐ после ника — потолок Гандолиума">
         <div style={{ display: "flex", gap: 6 }}>
           <button style={chip(!!ex.star, false)} onClick={() => save({ extra: { star: !ex.star } })} disabled={busy}>
             {ex.star ? (isNeo ? "[ВКЛ]" : "Вкл") : (isNeo ? "[ВЫКЛ]" : "Выкл")}
