@@ -1171,8 +1171,12 @@ tree` (tree, collection с `placed`, catalog с `unlocked`, trees с
 голоса видны после итога, `without_tree` — кому ещё можно подарить),
 `GET /archive` (ёлки победителей), `GET /user/{id}`, `POST /vote`.
 Таблицы — миграция 0018: `xmas_trees`, `xmas_ornaments`, `xmas_votes`,
-`xmas_contests`. Клиенты: десктоп `components/XmasTree.tsx` (SVG ёлка по
-типу + игрушки-эмодзи абсолютно поверх, drag pointer-событиями, двойной
+`xmas_contests`. Рисунок ёлок — `treeArt.ts` (копия в обоих клиентах:
+детерминированный генератор примитивов + градиентов, 300×400; хвойные
+ярусами лап с тенью/штриховкой/снегом, пальма, кактус; `burned` →
+пепельная палитра в самом генераторе, без CSS-фильтров). Клиенты: десктоп
+`components/XmasTree.tsx` (рендер примитивов в SVG + игрушки-эмодзи
+абсолютно поверх, drag pointer-событиями, двойной
 клик — снять, PUT с дебаунсом; секции МОЯ ЁЛКА / МАГАЗИН / ЁЛКИ ДРУЗЕЙ /
 АРХИВ; пожар — 🔥 анимацией), мобилка `screens/compendium/
 XmasTreeTab.tsx` (react-native-svg + PanResponder, двойной тап — снять).

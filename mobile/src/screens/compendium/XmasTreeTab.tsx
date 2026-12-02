@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Modal, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Circle, Line, Path, Polygon, Rect } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import { useTheme, type Theme as ThemeT } from "../../theme";
+import { ART_H, ART_W, treeArt } from "../../components/treeArt";
 import {
   apiErrorMessage, treeApi, type TreeState, type TreeData, type TreeLayoutItem, type TreeCollectionItem, type TreeGallery, type TreeOrnamentInfo,
 } from "../../services/api";
@@ -13,8 +14,8 @@ import {
 // друзьям (не снимаются), ёлки друзей и голосование, архив, пожар 1
 // января. Едет по OTA. Сервер: app/compendium/tree.py.
 
-const VW = 300;
-const VH = 400;
+const VW = ART_W;
+const VH = ART_H;
 
 function confirmAsk(title: string, msg: string, onOk: () => void) {
   if (Platform.OS === "web") {
@@ -33,69 +34,41 @@ function plural(n: number, one: string, few: string, many: string): string {
 }
 
 // ---------- ёлка ----------
+// Геометрия — components/treeArt.ts (копия десктопного; детерминированный
+// генератор ярусов/пальмы/кактуса). Тут только рендер примитивов через
+// react-native-svg; blur-фильтров нет, тень — эллипсами из генератора.
 function TreeShape({ type, burned }: { type: string; burned?: boolean }) {
-  const g1 = burned ? "#4a4a4a" : "#1f7a3a", g2 = burned ? "#555" : "#27934a", g3 = burned ? "#606060" : "#2faa58";
-  const trunk = burned ? "#2b2b2b" : "#6b4423";
-  const tiers = (fills: string[], widths: number[], tops: number[], bottoms: number[]) =>
-    fills.map((f, i) => <Polygon key={i} points={`150,${tops[i]} ${150 - widths[i]},${bottoms[i]} ${150 + widths[i]},${bottoms[i]}`} fill={f} />);
-  switch (type) {
-    case "pine":
-      return (
-        <>
-          <Rect x={138} y={330} width={24} height={60} rx={4} fill={trunk} />
-          {tiers([g1, g1, g2, g2, g3], [88, 78, 66, 52, 36], [150, 110, 72, 40, 10], [345, 300, 250, 200, 150])}
-          {Array.from({ length: 30 }, (_, i) => {
-            const y = 60 + (i * 9) % 280; const x = 150 + ((i * 37) % 160) - 80;
-            return <Line key={i} x1={x} y1={y} x2={x + 6} y2={y + 10} stroke={burned ? "#333" : "#165c2b"} strokeWidth={1.5} opacity={0.6} />;
-          })}
-        </>
-      );
-    case "thuja":
-      return (
-        <>
-          <Rect x={140} y={340} width={20} height={50} rx={4} fill={trunk} />
-          <Path d="M150 8 C 200 60, 215 180, 205 345 L 95 345 C 85 180, 100 60, 150 8 Z" fill={burned ? "#4a4a4a" : "#3b7d3e"} />
-          <Path d="M150 40 C 185 90, 192 200, 186 335 L 114 335 C 108 200, 115 90, 150 40 Z" fill={burned ? "#555" : "#4c9a4e"} opacity={0.9} />
-        </>
-      );
-    case "fir":
-      return (
-        <>
-          <Rect x={138} y={335} width={24} height={55} rx={4} fill={trunk} />
-          {tiers(burned ? ["#444", "#4c4c4c", "#555", "#5e5e5e"] : ["#1e5f5a", "#256f69", "#2e807a", "#3a9189"], [120, 104, 84, 58], [150, 100, 55, 12], [345, 290, 225, 160])}
-        </>
-      );
-    case "palm":
-      return (
-        <>
-          <Path d="M150 390 C 146 300, 160 200, 158 110" stroke={burned ? "#333" : "#8a5a2b"} strokeWidth={18} fill="none" strokeLinecap="round" />
-          {[-80, -50, -15, 20, 55, 85].map((a, i) => (
-            <Path key={i}
-              d={`M158 110 q ${Math.sin((a * Math.PI) / 180) * 60} ${-40 - Math.cos((a * Math.PI) / 180) * 20} ${Math.sin((a * Math.PI) / 180) * 125} ${30 - Math.cos((a * Math.PI) / 180) * 10}`}
-              stroke={burned ? "#555" : i % 2 ? "#2faa58" : "#27934a"} strokeWidth={14} fill="none" strokeLinecap="round" />
-          ))}
-          <Circle cx={154} cy={118} r={10} fill={burned ? "#444" : "#6b4423"} />
-        </>
-      );
-    case "cactus":
-      return (
-        <>
-          <Rect x={112} y={50} width={76} height={330} rx={38} fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <Rect x={40} y={140} width={40} height={120} rx={20} fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <Rect x={40} y={230} width={90} height={36} rx={18} fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <Rect x={220} y={100} width={40} height={140} rx={20} fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <Rect x={170} y={210} width={90} height={36} rx={18} fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <Rect x={95} y={372} width={110} height={26} rx={6} fill={burned ? "#2b2b2b" : "#a0522d"} />
-        </>
-      );
-    default:
-      return (
-        <>
-          <Rect x={138} y={335} width={24} height={55} rx={4} fill={trunk} />
-          {tiers([g1, g2, g3], [110, 88, 60], [140, 80, 14], [345, 270, 185])}
-        </>
-      );
-  }
+  const art = useMemo(() => treeArt(type, burned), [type, burned]);
+  return (
+    <>
+      <Defs>
+        {art.grads.map((g) => (
+          <LinearGradient key={g.id} id={g.id} x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
+            {g.stops.map(([o, c], i) => <Stop key={i} offset={o} stopColor={c} />)}
+          </LinearGradient>
+        ))}
+      </Defs>
+      {art.prims.map((p, i) => {
+        switch (p.k) {
+          case "path":
+            return (
+              <Path key={i} d={p.d} fill={p.fill ?? "none"} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op ?? 1}
+                strokeLinecap={p.cap} translateY={p.ty} />
+            );
+          case "line":
+            return <Line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op ?? 1} />;
+          case "rect":
+            return <Rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.rx} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} />;
+          case "circle":
+            return <Circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op ?? 1} />;
+          case "ellipse":
+            return <Ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.fill} opacity={p.op ?? 1} />;
+          default:
+            return null;
+        }
+      })}
+    </>
+  );
 }
 
 // ---------- игрушка с перетаскиванием ----------
@@ -159,9 +132,8 @@ export function TreeCanvas({ tree, editable, onLayout, width, theme }: {
   };
   return (
     <View style={{ width: w, height: h, borderRadius: theme.decorate ? 0 : 10, overflow: "hidden", backgroundColor: tree.burned ? "#1a1410" : "transparent" }}>
-      <Svg width={w} height={h} viewBox={`0 0 ${VW} ${VH}`} style={{ position: "absolute", left: 0, top: 0 }} opacity={tree.burned ? 0.6 : 1}>
+      <Svg width={w} height={h} viewBox={`0 0 ${VW} ${VH}`} style={{ position: "absolute", left: 0, top: 0 }} opacity={tree.burned ? 0.75 : 1}>
         <TreeShape type={tree.type} burned={tree.burned} />
-        <Path d="M -5 375 C 60 352, 120 372, 160 365 C 210 358, 260 375, 305 368 L 305 400 L -5 400 Z" fill={tree.burned ? "#555" : "#eef3ff"} opacity={0.9} />
       </Svg>
       {items.map((it) => (
         <Ornament key={it.uid} it={it} w={w} h={h} editable={!!editable && !tree.burned} onMove={move} onRemove={remove} />

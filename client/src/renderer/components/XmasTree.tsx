@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Emoji } from "./Emoji";
 import { Gas } from "./Icon";
+import { ART_H, ART_W, treeArt } from "./treeArt";
 import {
   treeApi, TreeState, TreeData, TreeLayoutItem, TreeCollectionItem, TreeGallery, TreeOrnamentInfo,
 } from "../services/api";
@@ -18,85 +19,40 @@ const W = 320;
 const H = 420;
 
 // ---------- ёлка (SVG по типу) ----------
+// Геометрия — treeArt.ts (детерминированный генератор: ярусы лап с тенями,
+// градиенты, иголки, снег; пальма, кактус). Тут только рендер примитивов.
 function TreeShape({ type, burned }: { type: string; burned?: boolean }) {
-  const g1 = burned ? "#4a4a4a" : "#1f7a3a";
-  const g2 = burned ? "#555" : "#27934a";
-  const g3 = burned ? "#606060" : "#2faa58";
-  const trunk = burned ? "#2b2b2b" : "#6b4423";
-  const tiers = (fills: string[], widths: number[], tops: number[], bottoms: number[]) =>
-    fills.map((f, i) => (
-      <polygon key={i} points={`${150},${tops[i]} ${150 - widths[i]},${bottoms[i]} ${150 + widths[i]},${bottoms[i]}`} fill={f} />
-    ));
-  switch (type) {
-    case "pine":
-      return (
-        <g>
-          <rect x="138" y="330" width="24" height="60" rx="4" fill={trunk} />
-          {tiers([g1, g1, g2, g2, g3], [88, 78, 66, 52, 36], [150, 110, 72, 40, 10], [345, 300, 250, 200, 150])}
-          {Array.from({ length: 40 }, (_, i) => {
-            const y = 60 + (i * 7) % 280; const x = 150 + ((i * 37) % 160) - 80;
-            return <line key={i} x1={x} y1={y} x2={x + 6} y2={y + 10} stroke={burned ? "#333" : "#165c2b"} strokeWidth="1.5" opacity="0.6" />;
-          })}
-        </g>
-      );
-    case "thuja":
-      return (
-        <g>
-          <rect x="140" y="340" width="20" height="50" rx="4" fill={trunk} />
-          <path d="M150 8 C 200 60, 215 180, 205 345 L 95 345 C 85 180, 100 60, 150 8 Z" fill={burned ? "#4a4a4a" : "#3b7d3e"} />
-          <path d="M150 40 C 185 90, 192 200, 186 335 L 114 335 C 108 200, 115 90, 150 40 Z" fill={burned ? "#555" : "#4c9a4e"} opacity="0.9" />
-          {Array.from({ length: 18 }, (_, i) => (
-            <path key={i} d={`M ${110 + (i * 23) % 80} ${70 + i * 15} q 10 -6 20 0`} stroke={burned ? "#333" : "#2f6b32"} strokeWidth="2" fill="none" opacity="0.7" />
-          ))}
-        </g>
-      );
-    case "fir":
-      return (
-        <g>
-          <rect x="138" y="335" width="24" height="55" rx="4" fill={trunk} />
-          {tiers(
-            burned ? ["#444", "#4c4c4c", "#555", "#5e5e5e"] : ["#1e5f5a", "#256f69", "#2e807a", "#3a9189"],
-            [120, 104, 84, 58], [150, 100, 55, 12], [345, 290, 225, 160],
-          )}
-        </g>
-      );
-    case "palm":
-      return (
-        <g>
-          <path d="M150 390 C 146 300, 160 200, 158 110" stroke={burned ? "#333" : "#8a5a2b"} strokeWidth="18" fill="none" strokeLinecap="round" />
-          {[-80, -50, -15, 20, 55, 85].map((a, i) => (
-            <path
-              key={i}
-              d={`M158 110 q ${Math.sin((a * Math.PI) / 180) * 60} ${-40 - Math.cos((a * Math.PI) / 180) * 20} ${Math.sin((a * Math.PI) / 180) * 125} ${30 - Math.cos((a * Math.PI) / 180) * 10}`}
-              stroke={burned ? "#555" : i % 2 ? "#2faa58" : "#27934a"} strokeWidth="14" fill="none" strokeLinecap="round"
-            />
-          ))}
-          <circle cx="154" cy="118" r="10" fill={burned ? "#444" : "#6b4423"} />
-        </g>
-      );
-    case "cactus":
-      return (
-        <g>
-          <rect x="150" y="330" width="0" height="0" />
-          <rect x="112" y="50" width="76" height="330" rx="38" fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <rect x="40" y="140" width="40" height="120" rx="20" fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <rect x="40" y="230" width="90" height="36" rx="18" fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <rect x="220" y="100" width="40" height="140" rx="20" fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          <rect x="170" y="210" width="90" height="36" rx="18" fill={burned ? "#4a4a4a" : "#3a9d5a"} />
-          {Array.from({ length: 30 }, (_, i) => (
-            <circle key={i} cx={125 + (i * 29) % 50} cy={70 + i * 10} r="1.6" fill={burned ? "#222" : "#dfffe6"} />
-          ))}
-          <rect x="95" y="372" width="110" height="26" rx="6" fill={burned ? "#2b2b2b" : "#a0522d"} />
-        </g>
-      );
-    default: // spruce
-      return (
-        <g>
-          <rect x="138" y="335" width="24" height="55" rx="4" fill={trunk} />
-          {tiers([g1, g2, g3], [110, 88, 60], [140, 80, 14], [345, 270, 185])}
-        </g>
-      );
-  }
+  const art = useMemo(() => treeArt(type, burned), [type, burned]);
+  return (
+    <>
+      <defs>
+        {art.grads.map((g) => (
+          <linearGradient key={g.id} id={g.id} x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
+            {g.stops.map(([o, c], i) => <stop key={i} offset={o} stopColor={c} />)}
+          </linearGradient>
+        ))}
+      </defs>
+      {art.prims.map((p, i) => {
+        switch (p.k) {
+          case "path":
+            return (
+              <path key={i} d={p.d} fill={p.fill ?? "none"} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op}
+                strokeLinecap={p.cap} transform={p.ty ? `translate(0 ${p.ty})` : undefined} />
+            );
+          case "line":
+            return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op} />;
+          case "rect":
+            return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.rx} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} />;
+          case "circle":
+            return <circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} opacity={p.op} />;
+          case "ellipse":
+            return <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.fill} opacity={p.op} />;
+          default:
+            return null;
+        }
+      })}
+    </>
+  );
 }
 
 // ---------- огонь (1 января) ----------
@@ -177,10 +133,9 @@ export function TreeCanvas({
         background: tree.burned ? "radial-gradient(ellipse at 50% 100%, #3a2a1a 0%, #141414 70%)" : "radial-gradient(ellipse at 50% 90%, rgba(255,255,255,0.08) 0%, transparent 60%)",
       }}
     >
-      <svg width={w} height={h} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, filter: tree.burned ? "saturate(0.2) brightness(0.6)" : undefined }}>
+      {/* холст 320×420, арт в 300×400 — slice: заполняет целиком, по краям режется ~3px */}
+      <svg width={w} height={h} viewBox={`0 0 ${ART_W} ${ART_H}`} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0 }}>
         <TreeShape type={tree.type} burned={tree.burned} />
-        {/* сугроб под ёлкой */}
-        <path d="M -5 395 C 60 372, 120 392, 160 385 C 210 378, 260 395, 325 388 L 325 420 L -5 420 Z" fill={tree.burned ? "#555" : "#eef3ff"} opacity="0.9" />
       </svg>
       {items.map((it) => (
         <div
