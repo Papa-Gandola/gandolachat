@@ -760,3 +760,46 @@ export const compendiumApi = {
   updateCosmetics: (data: { badge?: boolean; title?: string; color?: string; frame?: string; extra?: Partial<CompExtra> }) =>
     getInstance().patch<CompendiumCosmetics>("/api/compendium/cosmetics", data),
 };
+
+// === «Ёлка» Гандолиума (декабрь): своя ёлка, коллекция, магазин за газ,
+// подарки, голосование «Ёлка года», архив (api/tree.py) ===
+export interface TreeOrnamentInfo {
+  key: string; name: string; emoji: string; source: string; desc: string; price?: number; unlocked?: boolean | null;
+}
+export interface TreeCollectionItem extends TreeOrnamentInfo {
+  uid: string; gift: boolean; from_name?: string; from_id?: number; placed?: boolean;
+}
+export interface TreeLayoutItem {
+  uid: string; key: string; x: number; y: number; from_id?: number; from_name?: string; emoji?: string; name?: string;
+}
+export interface TreeData {
+  type: string; layout: TreeLayoutItem[]; burned: boolean; archived: boolean; year: number;
+  username?: string; votes?: number; updated_at?: string | null;
+}
+export interface TreeState {
+  year: number;
+  phase: "decorate" | "voting" | "burned" | "off";
+  tree: TreeData;
+  collection: TreeCollectionItem[];
+  catalog: TreeOrnamentInfo[];
+  trees: { key: string; name: string; price: number; desc: string; owned: boolean }[];
+  gas: number; gift_fee: number; max_placed: number;
+  vote: { open: boolean; from_day: number; voted_for: number | null };
+  contest: { winner_user_id: number | null; winner_username: string | null; votes: number } | null;
+}
+export interface TreeGalleryRow { user_id: number; username: string; type: string; ornaments: number; burned: boolean; archived: boolean; votes?: number }
+export interface TreeGallery {
+  year: number; phase: TreeState["phase"]; trees: TreeGalleryRow[];
+  without_tree: { user_id: number; username: string }[];
+  contest: TreeState["contest"];
+}
+export const treeApi = {
+  get: () => getInstance().get<TreeState>("/api/compendium/tree"),
+  save: (data: { tree_type?: string; layout?: { uid: string; x: number; y: number }[] }) => getInstance().put<TreeData>("/api/compendium/tree", data),
+  buy: (item: string) => getInstance().post<{ ok: boolean; uid: string; key: string; gas: number }>("/api/compendium/tree/buy", { item }),
+  gift: (to_user_id: number, key: string) => getInstance().post<{ ok: boolean; gas: number }>("/api/compendium/tree/gift", { to_user_id, key }),
+  gallery: () => getInstance().get<TreeGallery>("/api/compendium/tree/gallery"),
+  archive: () => getInstance().get<TreeData[]>("/api/compendium/tree/archive"),
+  user: (userId: number) => getInstance().get<TreeData & { user_id: number; phase: string }>(`/api/compendium/tree/user/${userId}`),
+  vote: (user_id: number) => getInstance().post<{ ok: boolean; voted_for: number }>("/api/compendium/tree/vote", { user_id }),
+};

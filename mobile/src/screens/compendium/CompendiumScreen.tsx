@@ -7,6 +7,7 @@ import { DotaRankBadge } from "../../components/DotaRankBadge";
 import { HalloweenDecor } from "../../components/HalloweenDecor";
 import { NonutDecor } from "../../components/NonutDecor";
 import { XmasDecor, XmasGarland, SnowCap } from "../../components/XmasDecor";
+import { XmasTreeTab } from "./XmasTreeTab";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
@@ -20,7 +21,7 @@ import { BingoGrid } from "./BingoGrid";
 import { CARD_BACK_LABELS, CardBackFace } from "../../components/CardBack";
 
 type ThemeT = ReturnType<typeof useTheme>;
-type TabKey = "quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics";
+type TabKey = "quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics" | "tree";
 
 const BLOOD = "#ff6a5e";
 const GOLD = "#ffd24a";
@@ -265,6 +266,8 @@ export function CompendiumScreen() {
                   ["bingo", "БИНГО"],
                   ["cosmetics", "КОСМЕТИКА"],
                   ["archive", "АРХИВ"],
+                  // «ЁЛКА» — в декабре (тема xmas) и в январе (сгоревшая + архив)
+                  ...((data.theme === "xmas" || new Date().getMonth() === 0) ? [["tree", "ЁЛКА 🎄"]] : []),
                 ] as [TabKey, string][]
               ).map(([key, label]) => (
                 <Pressable
@@ -425,6 +428,7 @@ export function CompendiumScreen() {
               )}
 
               {tab === "bingo" && <BingoGrid cells={data.bingo} />}
+              {tab === "tree" && <XmasTreeTab myId={auth.user?.id ?? 0} />}
 
               {tab === "trophies" && (
                 <View style={{ gap: 6 }}>
@@ -810,6 +814,28 @@ function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: num
   );
 }
 
+// Строка косметики — на уровне модуля (внутри CosmeticsTab была новым типом
+// на каждый рендер: ввод «Своего титула» терял фокус после каждой буквы).
+function Row({ theme, lvl, need, name, desc, children, trophy }: {
+  theme: ThemeT; lvl: number; need: number; name: string; desc: string; children?: React.ReactNode; trophy?: boolean;
+}) {
+  const locked = !trophy && lvl < need;
+  return (
+    <View style={{ gap: 7, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: theme.colors.border, opacity: locked ? 0.65 : 1 }}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
+        <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, fontWeight: "800", color: locked ? theme.colors.inkMuted : theme.colors.accent, minWidth: 38 }}>
+          {trophy ? "🏆" : locked ? `🔒 ${need}` : `ур.${need}`}
+        </Text>
+        <Text style={{ fontFamily: theme.fonts.mono, fontSize: 12.5, fontWeight: "700", color: theme.colors.ink }}>{name}</Text>
+      </View>
+      <Text style={{ fontFamily: theme.fonts.body, fontSize: 11, color: theme.colors.inkMuted, paddingLeft: 46 }}>
+        {locked ? `Откроется на уровне ${need} · ${desc}` : desc}
+      </Text>
+      {!locked ? <View style={{ paddingLeft: 46 }}>{children}</View> : null}
+    </View>
+  );
+}
+
 function CosmeticsTab({ theme, cos, onSaved }: {
   theme: ThemeT;
   cos: CompendiumCosmetics;
@@ -856,37 +882,19 @@ function CosmeticsTab({ theme, cos, onSaved }: {
     }) as const;
 
   // trophy: разблокировка не уровнем, а местом в финале — замки́ на кнопках
-  const Row = ({ need, name, desc, children, trophy }: { need: number; name: string; desc: string; children?: React.ReactNode; trophy?: boolean }) => {
-    const locked = !trophy && lvl < need;
-    return (
-      <View style={{ gap: 7, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: theme.colors.border, opacity: locked ? 0.65 : 1 }}>
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
-          <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, fontWeight: "800", color: locked ? theme.colors.inkMuted : theme.colors.accent, minWidth: 38 }}>
-            {trophy ? "🏆" : locked ? `🔒 ${need}` : `ур.${need}`}
-          </Text>
-          <Text style={{ fontFamily: theme.fonts.mono, fontSize: 12.5, fontWeight: "700", color: theme.colors.ink }}>{name}</Text>
-        </View>
-        <Text style={{ fontFamily: theme.fonts.body, fontSize: 11, color: theme.colors.inkMuted, paddingLeft: 46 }}>
-          {locked ? `Откроется на уровне ${need} · ${desc}` : desc}
-        </Text>
-        {!locked ? <View style={{ paddingLeft: 46 }}>{children}</View> : null}
-      </View>
-    );
-  };
-
   return (
     <View>
       <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, color: theme.colors.inkMuted, marginBottom: 4 }}>
         открыто уровнем {lvl} · уровень — по лучшему сезону, ставки могут его опустить 🎲
       </Text>
 
-      <Row need={U.badge ?? 2} name="Значок ⛽ у ника" desc="Виден в чате и списках">
+      <Row theme={theme} lvl={lvl} need={U.badge ?? 2} name="Значок ⛽ у ника" desc="Виден в чате и списках">
         <Pressable onPress={() => save({ badge: !cos.badge })} disabled={busy} style={chip(cos.badge)}>
           <Text style={chipText(cos.badge)}>{cos.badge ? "Вкл" : "Выкл"}</Text>
         </Pressable>
       </Row>
 
-      <Row need={U.title ?? 4} trophy={lvl < (U.title ?? 4) && !!cos.podium_frames?.gold} name="Титул под ником" desc="Из заработанных — прожарочные тоже считаются">
+      <Row theme={theme} lvl={lvl} need={U.title ?? 4} trophy={lvl < (U.title ?? 4) && !!cos.podium_frames?.gold} name="Титул под ником" desc="Из заработанных — прожарочные тоже считаются">
         {cos.earned_titles.length === 0 ? (
           <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, color: theme.colors.inkMuted, fontStyle: "italic" }}>
             Пока ни одного — закрывай громкие задания
@@ -905,7 +913,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         )}
       </Row>
 
-      <Row need={U.color ?? 6} name="Цвет ника" desc="Палитра Гандолы — виден всем в чате">
+      <Row theme={theme} lvl={lvl} need={U.color ?? 6} name="Цвет ника" desc="Палитра Гандолы — виден всем в чате">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <Pressable onPress={() => save({ color: "" })} disabled={busy} style={chip(!cos.color)}>
             <Text style={chipText(!cos.color)}>обычный</Text>
@@ -952,7 +960,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         ) : null}
       </Row>
 
-      <Row need={U.frame_lime ?? 8} name="Рамка аватарки" desc="Лаймовая — «ветеран сезона», переливающаяся — 12-й, легендарная — 25-й">
+      <Row theme={theme} lvl={lvl} need={U.frame_lime ?? 8} name="Рамка аватарки" desc="Лаймовая — «ветеран сезона», переливающаяся — 12-й, легендарная — 25-й">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Pressable onPress={() => save({ frame: "" })} disabled={busy} style={chip(!cos.frame)}>
             <Text style={chipText(!cos.frame)}>без рамки</Text>
@@ -979,7 +987,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         </View>
       </Row>
 
-      <Row trophy need={0} name="Рамки подиума" desc="За место в финале сезона — остаются навсегда">
+      <Row theme={theme} lvl={lvl} trophy need={0} name="Рамки подиума" desc="За место в финале сезона — остаются навсегда">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {(cos.podium_frames?.gold || cos.podium_frames?.silver || cos.podium_frames?.bronze) ? (
             <Pressable onPress={() => save({ frame: "" })} disabled={busy} style={chip(!cos.frame)}>
@@ -999,12 +1007,12 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         </View>
       </Row>
 
-      <Row need={U.dota_gold ?? 10} name="Золотой /dota" desc="Твой зов «Газуем в дотан» — с короной. Включается сам.">
+      <Row theme={theme} lvl={lvl} need={U.dota_gold ?? 10} name="Золотой /dota" desc="Твой зов «Газуем в дотан» — с короной. Включается сам.">
         <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, color: GOLD }}>👑 активен — просто напиши /dota</Text>
       </Row>
 
       {/* --- Октябрь 2026: уровни 13–30 --- */}
-      <Row need={U.badge_emoji ?? 13} name="Свой значок у ника" desc="Вместо ⛽ — из набора; виден в таблице сезона и профиле">
+      <Row theme={theme} lvl={lvl} need={U.badge_emoji ?? 13} name="Свой значок у ника" desc="Вместо ⛽ — из набора; виден в таблице сезона и профиле">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Pressable onPress={() => save({ extra: { badge_emoji: "" } })} disabled={busy} style={chip(!ex.badge_emoji)}>
             <Text style={chipText(!ex.badge_emoji)}>{cos.badge ? "обычный ⛽" : "без значка"}</Text>
@@ -1017,7 +1025,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         </View>
       </Row>
 
-      <Row need={U.card_back ?? 16} name="Рубашка карт в покере" desc="Соперники видят твои закрытые карты с ней — за столом на компе и в телефоне">
+      <Row theme={theme} lvl={lvl} need={U.card_back ?? 16} name="Рубашка карт в покере" desc="Соперники видят твои закрытые карты с ней — за столом на компе и в телефоне">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <Pressable onPress={() => save({ extra: { card_back: "" } })} disabled={busy} style={chip(!ex.card_back)}>
             <Text style={chipText(!ex.card_back)}>обычная</Text>
@@ -1035,13 +1043,13 @@ function CosmeticsTab({ theme, cos, onSaved }: {
           ))}
         </View>
       </Row>
-      <Row need={U.glow ?? 15} name="Свечение ника" desc="Ник светится цветом ника в чате на компе и в списках">
+      <Row theme={theme} lvl={lvl} need={U.glow ?? 15} name="Свечение ника" desc="Ник светится цветом ника в чате на компе и в списках">
         <Pressable onPress={() => save({ extra: { glow: !ex.glow } })} disabled={busy} style={chip(!!ex.glow)}>
           <Text style={chipText(!!ex.glow)}>{ex.glow ? "Вкл" : "Выкл"}</Text>
         </Pressable>
       </Row>
 
-      <Row need={U.bubble ?? 17} name="Обводка сообщений" desc="Цветная рамка вокруг твоих пузырей в чате на компе — видят все">
+      <Row theme={theme} lvl={lvl} need={U.bubble ?? 17} name="Обводка сообщений" desc="Цветная рамка вокруг твоих пузырей в чате на компе — видят все">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <Pressable onPress={() => save({ extra: { bubble: "" } })} disabled={busy} style={chip(!ex.bubble)}>
             <Text style={chipText(!ex.bubble)}>без обводки</Text>
@@ -1064,7 +1072,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         </View>
       </Row>
 
-      <Row need={U.custom_title ?? 19} name="Свой титул" desc="Любой текст до 20 символов — важнее заработанного">
+      <Row theme={theme} lvl={lvl} need={U.custom_title ?? 19} name="Свой титул" desc="Любой текст до 20 символов — важнее заработанного">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <TextInput
             value={customTitle}
@@ -1096,7 +1104,7 @@ function CosmeticsTab({ theme, cos, onSaved }: {
         </View>
       </Row>
 
-      <Row need={U.star ?? 30} name="Звезда легенды" desc="⭐ после ника — потолок Гандолиума">
+      <Row theme={theme} lvl={lvl} need={U.star ?? 30} name="Звезда легенды" desc="⭐ после ника — потолок Гандолиума">
         <Pressable onPress={() => save({ extra: { star: !ex.star } })} disabled={busy} style={chip(!!ex.star)}>
           <Text style={chipText(!!ex.star)}>{ex.star ? "Вкл" : "Выкл"}</Text>
         </Pressable>

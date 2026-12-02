@@ -629,3 +629,51 @@ export const pokerApi = {
 
 export const getFileUrl = (url: string) => `${BASE_URL}${url}`;
 export default api;
+
+// === «Ёлка» Гандолиума (декабрь): своя ёлка, коллекция игрушек, магазин за
+// газ, подарки друзьям, голосование «Ёлка года», архив (api/tree.py) ===
+export interface TreeOrnamentInfo {
+  key: string; name: string; emoji: string;
+  source: string;            // shop | quest | cat | level | title | contest
+  desc: string; price?: number;
+  unlocked?: boolean | null; // в каталоге: открыта ли (магазинные — null)
+}
+export interface TreeCollectionItem extends TreeOrnamentInfo {
+  uid: string;               // экземпляр: "i<id>" у купленных/подарков, key у открытых
+  gift: boolean; from_name?: string; from_id?: number; placed?: boolean;
+}
+export interface TreeLayoutItem {
+  uid: string; key: string; x: number; y: number;   // x/y — доли области ёлки
+  from_id?: number; from_name?: string; emoji?: string; name?: string;
+}
+export interface TreeData {
+  type: string; layout: TreeLayoutItem[]; burned: boolean; archived: boolean; year: number;
+  username?: string; votes?: number; updated_at?: string | null;
+}
+export interface TreeState {
+  year: number;
+  phase: "decorate" | "voting" | "burned" | "off";
+  tree: TreeData;
+  collection: TreeCollectionItem[];
+  catalog: TreeOrnamentInfo[];
+  trees: { key: string; name: string; price: number; desc: string; owned: boolean }[];
+  gas: number; gift_fee: number; max_placed: number;
+  vote: { open: boolean; from_day: number; voted_for: number | null };
+  contest: { winner_user_id: number | null; winner_username: string | null; votes: number } | null;
+}
+export interface TreeGalleryRow { user_id: number; username: string; type: string; ornaments: number; burned: boolean; archived: boolean; votes?: number }
+export interface TreeGallery {
+  year: number; phase: TreeState["phase"]; trees: TreeGalleryRow[];
+  without_tree: { user_id: number; username: string }[];
+  contest: TreeState["contest"];
+}
+export const treeApi = {
+  get: () => api.get<TreeState>("/api/compendium/tree"),
+  save: (data: { tree_type?: string; layout?: { uid: string; x: number; y: number }[] }) => api.put<TreeData>("/api/compendium/tree", data),
+  buy: (item: string) => api.post<{ ok: boolean; uid: string; key: string; gas: number }>("/api/compendium/tree/buy", { item }),
+  gift: (to_user_id: number, key: string) => api.post<{ ok: boolean; gas: number }>("/api/compendium/tree/gift", { to_user_id, key }),
+  gallery: () => api.get<TreeGallery>("/api/compendium/tree/gallery"),
+  archive: () => api.get<TreeData[]>("/api/compendium/tree/archive"),
+  user: (userId: number) => api.get<TreeData & { user_id: number; phase: string }>(`/api/compendium/tree/user/${userId}`),
+  vote: (user_id: number) => api.post<{ ok: boolean; voted_for: number }>("/api/compendium/tree/vote", { user_id }),
+};

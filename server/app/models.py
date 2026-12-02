@@ -466,3 +466,69 @@ class QuestCompletion(Base):
     gas: Mapped[int] = mapped_column(default=0)
     match_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+# === «Ёлка» Гандолиума (декабрь-2026, хозяин 01.12) ===========================
+class XmasTree(Base):
+    """Личная ёлка игрока на год: тип (ель/сосна/туя…) и раскладка игрушек
+    (JSON-список {uid, key, x, y, from_id?, from_name?}; x/y — доли 0..1
+    от области ёлки, свободная развеска — выбор хозяина). 1 января все ёлки
+    года «сгорают» (burned), ёлка победителя голосования остаётся в архиве
+    (archived). Игрушки-экземпляры — XmasOrnament; открытые за задания,
+    уровни и титулы НЕ хранятся, считаются на лету (compendium/tree.py)."""
+    __tablename__ = "xmas_trees"
+    __table_args__ = (UniqueConstraint("user_id", "year", name="uq_xmas_tree_user_year"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    tree_type: Mapped[str] = mapped_column(String(24), default="spruce")
+    layout: Mapped[list] = mapped_column(JSON, default=list)
+    burned: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
+class XmasOrnament(Base):
+    """Экземпляр игрушки у игрока: купленная за газ (shop), подаренная
+    другом (gift, from_user_id), купленная ёлка (tree — key = тип ёлки) или
+    золотая игрушка победителя (contest). Одна строка = одна штука."""
+    __tablename__ = "xmas_ornaments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    key: Mapped[str] = mapped_column(String(40))
+    source: Mapped[str] = mapped_column(String(16))          # shop | gift | tree | contest
+    from_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    from_username: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class XmasVote(Base):
+    """Голос за ёлку года: один на голосующего в год, за себя нельзя."""
+    __tablename__ = "xmas_votes"
+    __table_args__ = (UniqueConstraint("year", "voter_id", name="uq_xmas_vote_year_voter"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    voter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    tree_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class XmasContest(Base):
+    """Итог конкурса ёлок за год: победитель (титул «Ёлка года» выводится
+    отсюда, золотая игрушка — строка XmasOrnament source=contest)."""
+    __tablename__ = "xmas_contests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, unique=True)
+    winner_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    winner_username: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    votes: Mapped[int] = mapped_column(Integer, default=0)
+    resolved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
