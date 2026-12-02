@@ -81,28 +81,33 @@ function Ornament({ it, w, h, editable, onMove, onRemove }: {
   useEffect(() => { pos.current = { x: it.x, y: it.y }; force((v) => v + 1); }, [it.x, it.y]);
   const start = useRef({ x: 0, y: 0 });
   const lastTap = useRef(0);
+  // PanResponder создаётся один раз — размеры холста, флаг и колбэки читаем
+  // через ref, иначе после поворота/ресайза drag шёл бы по старым w/h
+  const live = useRef({ w, h, editable, onMove, onRemove, it });
+  live.current = { w, h, editable, onMove, onRemove, it };
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => editable,
-      onMoveShouldSetPanResponder: (_, g) => editable && (Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2),
+      onStartShouldSetPanResponder: () => live.current.editable,
+      onMoveShouldSetPanResponder: (_, g) => live.current.editable && (Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2),
       onPanResponderGrant: () => { start.current = { ...pos.current }; },
       onPanResponderMove: (_, g) => {
         pos.current = {
-          x: Math.min(1, Math.max(0, start.current.x + g.dx / w)),
-          y: Math.min(1, Math.max(0, start.current.y + g.dy / h)),
+          x: Math.min(1, Math.max(0, start.current.x + g.dx / live.current.w)),
+          y: Math.min(1, Math.max(0, start.current.y + g.dy / live.current.h)),
         };
         force((v) => v + 1);
       },
       onPanResponderRelease: (_, g) => {
+        const L = live.current;
         if (Math.abs(g.dx) < 3 && Math.abs(g.dy) < 3) {
           const now = Date.now();
-          if (now - lastTap.current < 350) onRemove(it);
+          if (now - lastTap.current < 350) L.onRemove(L.it);
           lastTap.current = now;
           return;
         }
-        onMove(it.uid, pos.current.x, pos.current.y);
+        L.onMove(L.it.uid, pos.current.x, pos.current.y);
       },
-      onPanResponderTerminate: () => { onMove(it.uid, pos.current.x, pos.current.y); },
+      onPanResponderTerminate: () => { live.current.onMove(live.current.it.uid, pos.current.x, pos.current.y); },
     }),
   ).current;
   return (
@@ -122,13 +127,17 @@ export function TreeCanvas({ tree, editable, onLayout, width, theme }: {
 }) {
   const w = width, h = (width * VH) / VW;
   const [items, setItems] = useState<TreeLayoutItem[]>(tree.layout);
+  const itemsRef = useRef(items);   // onLayout — вне апдейтера setItems (см. десктоп)
+  itemsRef.current = items;
   useEffect(() => { setItems(tree.layout); }, [tree.layout]);
   const move = (uid: string, x: number, y: number) => {
-    setItems((prev) => { const next = prev.map((p) => (p.uid === uid ? { ...p, x, y } : p)); onLayout?.(next); return next; });
+    const next = itemsRef.current.map((p) => (p.uid === uid ? { ...p, x, y } : p));
+    itemsRef.current = next; setItems(next); onLayout?.(next);
   };
   const remove = (it: TreeLayoutItem) => {
     if (!editable || it.from_id) return;
-    setItems((prev) => { const next = prev.filter((p) => p.uid !== it.uid); onLayout?.(next); return next; });
+    const next = itemsRef.current.filter((p) => p.uid !== it.uid);
+    itemsRef.current = next; setItems(next); onLayout?.(next);
   };
   return (
     <View style={{ width: w, height: h, borderRadius: theme.decorate ? 0 : 10, overflow: "hidden", backgroundColor: tree.burned ? "#1a1410" : "transparent" }}>
@@ -147,6 +156,29 @@ export function TreeCanvas({ tree, editable, onLayout, width, theme }: {
   );
 }
 
+// ---------- кирпичики (на уровне модуля: объявленные внутри компонента —
+// новый тип на каждый рендер, React перемонтировал бы их на каждый setSt) ----------
+function Btn({ t, label, primary, onPress, disabled }: { t: ThemeT; label: string; primary?: boolean; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={{
+      paddingHorizontal: 10, paddingVertical: 7, borderRadius: t.radius.sm, opacity: disabled ? 0.45 : 1,
+      backgroundColor: primary ? t.colors.accent : t.colors.bgElev, borderWidth: 1, borderColor: primary ? t.colors.accent : t.colors.border,
+    }}>
+      <Text style={{ fontFamily: t.fonts.mono, fontSize: 11, fontWeight: "700", color: primary ? t.colors.bg : t.colors.ink }}>{label}</Text>
+    </Pressable>
+  );
+}
+function Panel({ t, children }: { t: ThemeT; children: React.ReactNode }) {
+  return (
+    <View style={{ marginHorizontal: 14, marginBottom: 12, padding: 12, gap: 8, backgroundColor: t.colors.bgElev, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md }}>
+      {children}
+    </View>
+  );
+}
+function Label({ t, children }: { t: ThemeT; children: string }) {
+  return <Text style={{ fontFamily: t.fonts.mono, fontSize: 10, color: t.colors.inkMuted, letterSpacing: 1 }}>{children}</Text>;
+}
+
 // ---------- вкладка ----------
 export function XmasTreeTab({ myId }: { myId: number }) {
   const theme = useTheme();
@@ -160,6 +192,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
   const [section, setSection] = useState<"mine" | "shop" | "gallery" | "archive">("mine");
   const [giftPick, setGiftPick] = useState<TreeOrnamentInfo | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveSeq = useRef(0);   // ответ устаревшего PUT не откатывает свежее перетаскивание
 
   const load = useCallback(async () => {
     try {
@@ -176,37 +209,22 @@ export function XmasTreeTab({ myId }: { myId: number }) {
   const editable = !!st && (st.phase === "decorate" || st.phase === "voting") && !st.tree.burned;
   const canvasW = Math.min(screenW - 28, 340);
 
-  const Btn = ({ label, primary, onPress, disabled }: { label: string; primary?: boolean; onPress: () => void; disabled?: boolean }) => (
-    <Pressable onPress={onPress} disabled={disabled} style={{
-      paddingHorizontal: 10, paddingVertical: 7, borderRadius: theme.radius.sm, opacity: disabled ? 0.45 : 1,
-      backgroundColor: primary ? theme.colors.accent : theme.colors.bgElev, borderWidth: 1, borderColor: primary ? theme.colors.accent : theme.colors.border,
-    }}>
-      <Text style={{ ...mono, fontSize: 11, fontWeight: "700", color: primary ? theme.colors.bg : theme.colors.ink }}>{label}</Text>
-    </Pressable>
-  );
-  const Panel = ({ children }: { children: React.ReactNode }) => (
-    <View style={{ marginHorizontal: 14, marginBottom: 12, padding: 12, gap: 8, backgroundColor: theme.colors.bgElev, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md }}>
-      {children}
-    </View>
-  );
-  const Label = ({ children }: { children: string }) => (
-    <Text style={{ ...mono, fontSize: 10, color: theme.colors.inkMuted, letterSpacing: 1 }}>{children}</Text>
-  );
-
   const queueSave = (layout: TreeLayoutItem[]) => {
     if (!st) return;
     setSt({ ...st, tree: { ...st.tree, layout }, collection: st.collection.map((c) => ({ ...c, placed: layout.some((l) => l.uid === c.uid) })) });
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    const seq = ++saveSeq.current;
     saveTimer.current = setTimeout(async () => {
       try {
         const r = await treeApi.save({ layout: layout.map(({ uid, x, y }) => ({ uid, x, y })) });
-        setSt((prev) => (prev ? { ...prev, tree: r.data } : prev));
+        if (seq === saveSeq.current) setSt((prev) => (prev ? { ...prev, tree: r.data } : prev));
       } catch (e: any) { setErr(apiErrorMessage(e)); }
     }, 500);
   };
   const addToTree = (c: TreeCollectionItem) => {
     if (!st || !editable) return;
-    if (st.tree.layout.length >= st.max_placed) { setErr(`Больше ${st.max_placed} игрушек не повесить`); return; }
+    // лимит — на СВОИ игрушки, подарки друзей сверх него (как на сервере)
+    if (st.tree.layout.filter((l) => !l.from_id).length >= st.max_placed) { setErr(`Больше ${st.max_placed} своих игрушек не повесить`); return; }
     const y = 0.25 + Math.random() * 0.55; const half = 0.08 + 0.3 * (y - 0.2);
     queueSave([...st.tree.layout, { uid: c.uid, key: c.key, x: 0.5 + (Math.random() * 2 - 1) * half, y, emoji: c.emoji, name: c.name,
       ...(c.gift ? { from_id: c.from_id, from_name: c.from_name } : {}) }]);
@@ -237,7 +255,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
 
   return (
     <View>
-      <Panel>
+      <Panel t={theme}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <Text style={{ ...mono, fontWeight: "800", color: theme.colors.accent, letterSpacing: 1 }}>{theme.decorate ? "// " : ""}ЁЛКА {st.year} 🎄</Text>
           <Text style={{ ...mono, fontSize: 11, color: theme.colors.inkMuted }}>⛽ {st.gas}</Text>
@@ -250,7 +268,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {(["mine", "shop", "gallery", "archive"] as const).map((k) => (
-            <Btn key={k} primary={section === k} onPress={() => setSection(k)}
+            <Btn t={theme} key={k} primary={section === k} onPress={() => setSection(k)}
               label={k === "mine" ? "МОЯ ЁЛКА" : k === "shop" ? "МАГАЗИН" : k === "gallery" ? `ДРУЗЬЯ${others.length ? ` · ${others.length}` : ""}` : "АРХИВ"} />
           ))}
         </ScrollView>
@@ -267,28 +285,28 @@ export function XmasTreeTab({ myId }: { myId: number }) {
               </Text>
             ) : null}
           </View>
-          <Panel>
-            <Label>ЁЛКА</Label>
+          <Panel t={theme}>
+            <Label t={theme}>ЁЛКА</Label>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {st.trees.map((t) => (
-                <Btn key={t.key} primary={st.tree.type === t.key} disabled={busy || !editable}
+                <Btn t={theme} key={t.key} primary={st.tree.type === t.key} disabled={busy || !editable}
                   label={`${t.name}${t.owned ? "" : ` · ${t.price}⛽`}`} onPress={() => chooseTree(t.key, t.owned, t.price, t.name)} />
               ))}
             </View>
           </Panel>
-          <Panel>
-            <Label>{`КОЛЛЕКЦИЯ · ${unplaced.length} ${plural(unplaced.length, "ИГРУШКА", "ИГРУШКИ", "ИГРУШЕК")} НЕ НА ЁЛКЕ`}</Label>
+          <Panel t={theme}>
+            <Label t={theme}>{`КОЛЛЕКЦИЯ · ${unplaced.length} ${plural(unplaced.length, "ИГРУШКА", "ИГРУШКИ", "ИГРУШЕК")} НЕ НА ЁЛКЕ`}</Label>
             <Text style={{ ...mono, fontSize: 10, color: theme.colors.inkMuted }}>тап — повесить, потом тащи пальцем; двойной тап по игрушке — снять. Подарки друзей снять нельзя</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {grouped.length === 0 ? <Text style={{ ...mono, fontSize: 11, color: theme.colors.inkMuted }}>всё висит — загляни в магазин или закрывай задания</Text> : null}
               {grouped.map(({ item, n }) => (
-                <Btn key={item.uid} disabled={!editable} onPress={() => addToTree(item)}
+                <Btn t={theme} key={item.uid} disabled={!editable} onPress={() => addToTree(item)}
                   label={`${item.emoji} ${item.name}${n > 1 ? ` ×${n}` : ""}${item.gift ? ` · от ${item.from_name}` : ""}`} />
               ))}
             </View>
           </Panel>
-          <Panel>
-            <Label>ЧТО ЕЩЁ МОЖНО ОТКРЫТЬ</Label>
+          <Panel t={theme}>
+            <Label t={theme}>ЧТО ЕЩЁ МОЖНО ОТКРЫТЬ</Label>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {unlockable.map((o) => (
                 <View key={o.key} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.colors.border, opacity: o.unlocked ? 1 : 0.5 }}>
@@ -303,8 +321,8 @@ export function XmasTreeTab({ myId }: { myId: number }) {
       ) : null}
 
       {section === "shop" ? (
-        <Panel>
-          <Label>МАГАЗИН · ГАЗ ТЕКУЩЕГО СЕЗОНА</Label>
+        <Panel t={theme}>
+          <Label t={theme}>МАГАЗИН · ГАЗ ТЕКУЩЕГО СЕЗОНА</Label>
           <Text style={{ ...mono, fontSize: 10, color: theme.colors.inkMuted }}>подарок другу: цена + {st.gift_fee}⛽, с его ёлки не снимается</Text>
           {shop.map((o) => (
             <View key={o.key} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 8 }}>
@@ -313,8 +331,8 @@ export function XmasTreeTab({ myId }: { myId: number }) {
                 <Text style={{ ...mono, fontSize: 12, fontWeight: "700", color: theme.colors.ink }}>{o.name}</Text>
                 <Text style={{ ...mono, fontSize: 10.5, color: theme.colors.inkMuted }}>{o.price}⛽</Text>
               </View>
-              <Btn primary label="купить" disabled={busy || !editable} onPress={() => act(() => treeApi.buy(`orn:${o.key}`))} />
-              <Btn label="подарить" disabled={busy || !editable || giftTargets.length === 0} onPress={() => setGiftPick(o)} />
+              <Btn t={theme} primary label="купить" disabled={busy || !editable} onPress={() => act(() => treeApi.buy(`orn:${o.key}`))} />
+              <Btn t={theme} label="подарить" disabled={busy || !editable || giftTargets.length === 0} onPress={() => setGiftPick(o)} />
             </View>
           ))}
         </Panel>
@@ -323,18 +341,18 @@ export function XmasTreeTab({ myId }: { myId: number }) {
       {section === "gallery" ? (
         <>
           {st.phase === "voting" ? (
-            <Panel><Text style={{ ...mono, fontSize: 11.5, color: "#f5c242" }}>
+            <Panel t={theme}><Text style={{ ...mono, fontSize: 11.5, color: "#f5c242" }}>
               🗳 Голосование за ёлку года — до Нового года. Один голос, за свою нельзя, переголосовать можно.
             </Text></Panel>
           ) : null}
           {st.contest ? (
-            <Panel><Text style={{ ...mono, fontSize: 11.5, color: "#f5c242" }}>
+            <Panel t={theme}><Text style={{ ...mono, fontSize: 11.5, color: "#f5c242" }}>
               🏅 Ёлка года {st.year} — {st.contest.winner_username} ({st.contest.votes} {plural(st.contest.votes, "голос", "голоса", "голосов")})
             </Text></Panel>
           ) : null}
           {others.length === 0 ? <Text style={{ ...mono, color: theme.colors.inkMuted, margin: 14 }}>Пока ни у кого нет ёлки. Подари кому-нибудь игрушку — ёлка появится сама.</Text> : null}
           {others.map((t) => (
-            <Panel key={t.user_id}>
+            <Panel t={theme} key={t.user_id}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ ...mono, fontWeight: "700", color: theme.colors.ink }}>{t.username} {st.contest?.winner_user_id === t.user_id ? "🏅" : ""}</Text>
@@ -342,9 +360,9 @@ export function XmasTreeTab({ myId }: { myId: number }) {
                     {st.trees.find((x) => x.key === t.type)?.name ?? t.type} · {t.ornaments} {plural(t.ornaments, "игрушка", "игрушки", "игрушек")}{t.votes !== undefined ? ` · ${t.votes} 🗳` : ""}
                   </Text>
                 </View>
-                <Btn label="смотреть" onPress={() => treeApi.user(t.user_id).then((r) => setViewing(r.data)).catch(() => undefined)} />
+                <Btn t={theme} label="смотреть" onPress={() => treeApi.user(t.user_id).then((r) => setViewing(r.data)).catch(() => undefined)} />
                 {st.phase === "voting" ? (
-                  <Btn primary={st.vote.voted_for === t.user_id} disabled={busy} label={st.vote.voted_for === t.user_id ? "мой голос ✓" : "голос"} onPress={() => act(() => treeApi.vote(t.user_id))} />
+                  <Btn t={theme} primary={st.vote.voted_for === t.user_id} disabled={busy} label={st.vote.voted_for === t.user_id ? "мой голос ✓" : "голос"} onPress={() => act(() => treeApi.vote(t.user_id))} />
                 ) : null}
               </View>
             </Panel>
@@ -357,7 +375,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
           {!archive ? <Text style={{ ...mono, color: theme.colors.inkMuted, margin: 14 }}>Загрузка…</Text> : null}
           {archive && archive.length === 0 ? <Text style={{ ...mono, color: theme.colors.inkMuted, margin: 14 }}>Архив пуст — первая ёлка года появится 1 января.</Text> : null}
           {archive?.map((t) => (
-            <Panel key={`${t.year}-${t.username}`}>
+            <Panel t={theme} key={`${t.year}-${t.username}`}>
               <Text style={{ ...mono, fontWeight: "800", color: "#f5c242" }}>🏅 Ёлка года {t.year} — {t.username}</Text>
               <Text style={{ ...mono, fontSize: 10.5, color: theme.colors.inkMuted }}>{t.votes ?? 0} {plural(t.votes ?? 0, "голос", "голоса", "голосов")} · {t.layout.length} {plural(t.layout.length, "игрушка", "игрушки", "игрушек")}</Text>
               <View style={{ alignItems: "center" }}><TreeCanvas tree={{ ...t, burned: false }} width={Math.min(canvasW, 220)} theme={theme} /></View>
@@ -372,7 +390,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
           <View style={{ backgroundColor: theme.colors.bgElev, borderRadius: theme.radius.md, padding: 12, gap: 8, alignItems: "center" }}>
             <Text style={{ ...mono, fontWeight: "700", color: theme.colors.ink }}>Ёлка {viewing?.username}</Text>
             {viewing ? <TreeCanvas tree={viewing} width={Math.min(screenW - 60, 300)} theme={theme} /> : null}
-            <Btn label="закрыть" onPress={() => setViewing(null)} />
+            <Btn t={theme} label="закрыть" onPress={() => setViewing(null)} />
           </View>
         </Pressable>
       </Modal>
@@ -383,7 +401,7 @@ export function XmasTreeTab({ myId }: { myId: number }) {
             <Text style={{ ...mono, fontWeight: "700", color: theme.colors.ink }}>{giftPick?.emoji} {giftPick?.name} — кому?</Text>
             <Text style={{ ...mono, fontSize: 10.5, color: theme.colors.inkMuted }}>{(giftPick?.price ?? 0) + st.gift_fee}⛽, подарок с ёлки не снять</Text>
             {giftTargets.map((u) => (
-              <Btn key={u.user_id} label={u.username} onPress={() => { const o = giftPick!; setGiftPick(null); act(() => treeApi.gift(u.user_id, o.key)); }} />
+              <Btn t={theme} key={u.user_id} label={u.username} onPress={() => { const o = giftPick!; setGiftPick(null); act(() => treeApi.gift(u.user_id, o.key)); }} />
             ))}
           </View>
         </Pressable>

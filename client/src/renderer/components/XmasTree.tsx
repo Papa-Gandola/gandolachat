@@ -94,6 +94,10 @@ export function TreeCanvas({
 }) {
   const w = W * scale, h = H * scale;
   const [items, setItems] = useState<TreeLayoutItem[]>(tree.layout);
+  // Актуальный список для обработчиков (onLayout зовём ВНЕ апдейтера
+  // setItems: setState родителя внутри апдейтера — побочный эффект в рендере)
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   useEffect(() => { setItems(tree.layout); }, [tree.layout]);
   const drag = useRef<{ uid: string; dx: number; dy: number } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -109,16 +113,22 @@ export function TreeCanvas({
     const box = boxRef.current.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - box.left - drag.current.dx) / w));
     const y = Math.min(1, Math.max(0, (e.clientY - box.top - drag.current.dy) / h));
-    setItems((prev) => prev.map((p) => (p.uid === drag.current!.uid ? { ...p, x, y } : p)));
+    const uid = drag.current.uid;
+    const next = itemsRef.current.map((p) => (p.uid === uid ? { ...p, x, y } : p));
+    itemsRef.current = next;
+    setItems(next);
   };
   const onPointerUp = () => {
     if (!drag.current) return;
     drag.current = null;
-    setItems((prev) => { onLayout?.(prev); return prev; });
+    onLayout?.(itemsRef.current);
   };
   const remove = (it: TreeLayoutItem) => {
     if (!editable || it.from_id) return;
-    setItems((prev) => { const next = prev.filter((p) => p.uid !== it.uid); onLayout?.(next); return next; });
+    const next = itemsRef.current.filter((p) => p.uid !== it.uid);
+    itemsRef.current = next;
+    setItems(next);
+    onLayout?.(next);
   };
 
   return (
@@ -193,6 +203,7 @@ export default function XmasTreeTab({
   const [giftTo, setGiftTo] = useState<number | "">("");
   const [section, setSection] = useState<"mine" | "shop" | "gallery" | "archive">("mine");
   const saveTimer = useRef<number | null>(null);
+  const saveSeq = useRef(0);   // ответ устаревшего PUT не должен откатывать свежее перетаскивание
 
   const load = useCallback(async () => {
     try {
@@ -219,17 +230,19 @@ export default function XmasTreeTab({
     if (!st) return;
     setSt({ ...st, tree: { ...st.tree, layout }, collection: st.collection.map((c) => ({ ...c, placed: layout.some((l) => l.uid === c.uid) })) });
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    const seq = ++saveSeq.current;
     saveTimer.current = window.setTimeout(async () => {
       try {
         const r = await treeApi.save({ layout: layout.map(({ uid, x, y }) => ({ uid, x, y })) });
-        setSt((prev) => (prev ? { ...prev, tree: r.data } : prev));
+        if (seq === saveSeq.current) setSt((prev) => (prev ? { ...prev, tree: r.data } : prev));
       } catch (e: any) { setErr(e?.response?.data?.detail || "Не сохранилось"); }
     }, 500);
   };
 
   const addToTree = (c: TreeCollectionItem) => {
     if (!st || !editable) return;
-    if (st.tree.layout.length >= st.max_placed) { setErr(`Больше ${st.max_placed} игрушек не повесить`); return; }
+    // лимит — на СВОИ игрушки, подарки друзей сверх него (как на сервере)
+    if (st.tree.layout.filter((l) => !l.from_id).length >= st.max_placed) { setErr(`Больше ${st.max_placed} своих игрушек не повесить`); return; }
     const y = 0.25 + Math.random() * 0.55;
     const half = 0.08 + 0.3 * (y - 0.2);
     const item: TreeLayoutItem = { uid: c.uid, key: c.key, x: 0.5 + (Math.random() * 2 - 1) * half, y, emoji: c.emoji, name: c.name,

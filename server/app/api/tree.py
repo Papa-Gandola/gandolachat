@@ -126,6 +126,7 @@ async def buy(data: BuyIn, db: AsyncSession = Depends(get_db), current_user: Use
     if T.phase() not in ("decorate", "voting"):
         raise HTTPException(409, "Магазин открыт только в декабре")
     year = T.tree_year()
+    await T.lock_user(db, current_user.id)      # «уже есть» + списание — атомарно
     kind, _, key = data.item.partition(":")
     if kind == "tree":
         t = T.TREE_TYPES.get(key)
@@ -171,6 +172,7 @@ async def gift(data: GiftIn, db: AsyncSession = Depends(get_db), current_user: U
         raise HTTPException(404, "Кому дарим?")
     year = T.tree_year()
     price = (o.price or 0) + T.GIFT_FEE
+    await T.lock_user(db, current_user.id)
     if not await bets.try_debit(db, current_user.id, current_season(), price):
         raise HTTPException(400, f"Не хватает газа: нужно {price}⛽")
     row = XmasOrnament(user_id=to_user.id, year=year, key=o.key, source="gift",

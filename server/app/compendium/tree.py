@@ -40,16 +40,19 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+import asyncio
+
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
-    User, QuestCompletion, SeasonResult, XmasTree, XmasOrnament, XmasVote, XmasContest, Chat,
+    User, QuestCompletion, SeasonResult, XmasTree, XmasOrnament, XmasVote, XmasContest, Chat, chat_members,
 )
 from app.compendium.quests import BY_ID
 
 MSK = timezone(timedelta(hours=3))
-MAX_PLACED = 60
+MAX_PLACED = 60             # СВОИХ игрушек на ёлке; подарки сверх лимита (их не снять)
 GIFT_FEE = 10
 VOTE_DAY_FROM = 30          # декабря, 00:00 МСК
 
@@ -253,7 +256,15 @@ async def owned_trees(db: AsyncSession, user_id: int) -> set[str]:
     return {"spruce", *(k for (k,) in rows)}
 
 
+async def lock_user(db: AsyncSession, user_id: int) -> None:
+    """Замок на строку users до конца транзакции: сериализует покупки и
+    создание ёлки одного человека (два устройства / дабл-тап / подарок и
+    свой PUT одновременно — иначе двойное списание или unique-ошибка 500)."""
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
 async def get_or_create_tree(db: AsyncSession, user_id: int, year: int) -> XmasTree:
+    await lock_user(db, user_id)
     t = (await db.execute(
         select(XmasTree).where(XmasTree.user_id == user_id, XmasTree.year == year)
     )).scalar_one_or_none()
@@ -266,11 +277,13 @@ async def get_or_create_tree(db: AsyncSession, user_id: int, year: int) -> XmasT
 
 def validate_layout(layout: list, coll: list[dict], prev_layout: list) -> list[dict]:
     """Проверка раскладки от клиента: только свои uid, подарки не снимать,
-    координаты 0..1, не больше MAX_PLACED, без дублей uid."""
+    координаты 0..1, не больше MAX_PLACED СВОИХ игрушек (подарки в лимит не
+    входят — их вешает даритель, и снять их нельзя), без дублей uid."""
     by_uid = {c["uid"]: c for c in coll}
     out: list[dict] = []
     seen: set[str] = set()
-    for item in layout[:MAX_PLACED]:
+    own = 0
+    for item in layout:
         if not isinstance(item, dict):
             continue
         uid = str(item.get("uid", ""))
@@ -286,6 +299,10 @@ def validate_layout(layout: list, coll: list[dict], prev_layout: list) -> list[d
         if c.get("gift"):
             d["from_id"] = c.get("from_id")
             d["from_name"] = c.get("from_name")
+        else:
+            if own >= MAX_PLACED:
+                continue
+            own += 1
         out.append(d)
         seen.add(uid)
     # подарки, которые были на ёлке, обязаны остаться
@@ -312,6 +329,9 @@ async def votes_by_tree(db: AsyncSession, year: int) -> dict[int, int]:
     return {uid: n for uid, n in rows}
 
 
+_RESOLVE_LOCK = asyncio.Lock()   # cron 21:10 UTC и догон при старте могут сойтись
+
+
 async def resolve_contest(now: datetime | None = None) -> None:
     """Джоба 1 января 00:10 МСК (+ догон при старте): подвести итог года
     ёлок, сжечь ёлки, наградить победителя. Идемпотентно по XmasContest."""
@@ -320,7 +340,7 @@ async def resolve_contest(now: datetime | None = None) -> None:
     if n.month != 1:
         return
     year = n.year - 1
-    async with AsyncSessionLocal() as db:
+    async with _RESOLVE_LOCK, AsyncSessionLocal() as db:
         if (await db.execute(select(XmasContest).where(XmasContest.year == year))).scalar_one_or_none():
             return
         trees = (await db.execute(select(XmasTree).where(XmasTree.year == year))).scalars().all()
@@ -332,28 +352,52 @@ async def resolve_contest(now: datetime | None = None) -> None:
             key=lambda t: (-votes.get(t.user_id, 0), -len(t.layout or []), t.updated_at or datetime.max.replace(tzinfo=timezone.utc)),
         )
         winner = ranked[0]
-        w_user = await db.get(User, winner.user_id)
-        contest = XmasContest(year=year, winner_user_id=winner.user_id,
+        winner_id, winner_tree_id = winner.user_id, winner.id
+        w_user = await db.get(User, winner_id)
+        contest = XmasContest(year=year, winner_user_id=winner_id,
                               winner_username=w_user.username if w_user else None,
-                              votes=votes.get(winner.user_id, 0))
+                              votes=votes.get(winner_id, 0))
         db.add(contest)
-        db.add(XmasOrnament(user_id=winner.user_id, year=year, key=gold_key(year), source="contest"))
+        db.add(XmasOrnament(user_id=winner_id, year=year, key=gold_key(year), source="contest"))
         for t in trees:
             t.burned = True
-            t.archived = t.id == winner.id
-        await db.commit()
-        print(f"[xmas] ёлка года {year}: {contest.winner_username} ({contest.votes} голосов), ёлок {len(trees)}")
-        # объявление в компендиум-чаты
+            t.archived = t.id == winner_tree_id
         try:
-            from app.ws.handler import post_chat_text
-            chats = (await db.execute(
-                select(Chat).where(Chat.compendium_enabled.is_(True), Chat.is_group.is_(True))
-            )).scalars().all()
-            text = (f"🎄🔥 Ёлки {year} сгорели — Новый год. Ёлка года: {contest.winner_username} "
-                    f"({contest.votes} голос(ов) из {sum(votes.values())}). Титул и золотая игрушка 🏅 — ему, "
-                    f"его ёлка остаётся в архиве. Остальные — пепел.")
-            for ch in chats:
-                if w_user:
-                    await post_chat_text(db, ch.id, w_user, text)
-        except Exception as e:
-            print(f"[xmas] объявление не ушло: {type(e).__name__}: {e}")
+            await db.commit()
+        except IntegrityError:
+            # второй экземпляр джобы успел раньше (unique xmas_contests.year)
+            await db.rollback()
+            print(f"[xmas] итог {year} уже подведён параллельно — пропускаю")
+            return
+        n_trees, total_votes = len(trees), sum(votes.values())
+        w_name, w_votes = contest.winner_username, contest.votes
+        print(f"[xmas] ёлка года {year}: {w_name} ({w_votes} голосов), ёлок {n_trees}")
+        # Объявление в компендиум-чаты. Отправитель — победитель, если он
+        # участник чата, иначе создатель (как в finale: чемпион может не
+        # состоять во всех группах); ошибка одного чата не травит остальные.
+        from app.ws.handler import post_chat_text
+        chat_ids = [cid for (cid,) in (await db.execute(
+            select(Chat.id).where(Chat.compendium_enabled.is_(True), Chat.is_group.is_(True))
+        )).all()]
+        text = (f"🎄🔥 Ёлки {year} сгорели — Новый год. Ёлка года: {w_name} "
+                f"({w_votes} голос(ов) из {total_votes}). Титул и золотая игрушка 🏅 — ему, "
+                f"его ёлка остаётся в архиве. Остальные — пепел.")
+        for cid in chat_ids:
+            try:
+                chat = (await db.execute(select(Chat).where(Chat.id == cid))).scalar_one_or_none()
+                if not chat:
+                    continue
+                member_ids = {r[0] for r in (await db.execute(
+                    select(chat_members.c.user_id).where(chat_members.c.chat_id == cid)
+                )).all()}
+                sender_id = winner_id if winner_id in member_ids else chat.created_by
+                sender = (await db.execute(select(User).where(User.id == sender_id))).scalar_one_or_none()
+                if not sender:
+                    continue
+                await post_chat_text(db, cid, sender, text)
+            except Exception as e:
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+                print(f"[xmas] объявление в чат {cid} не ушло: {type(e).__name__}: {e}")

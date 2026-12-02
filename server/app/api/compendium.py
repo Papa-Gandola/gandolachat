@@ -117,17 +117,25 @@ async def _earned_titles(db: AsyncSession, user_id: int) -> list[str]:
         q = BY_ID.get(qid)
         if q and q.title and q.title not in titles:
             titles.append(q.title)
-    for t in await _champion_titles(db, user_id):
-        if t not in titles:
-            titles.append(t)
-    # «Ёлка года» — победитель голосования ёлок (compendium/tree.py), навсегда
-    from app.models import XmasContest
-    xmas = await db.execute(select(XmasContest.year).where(XmasContest.winner_user_id == user_id))
-    for (year,) in xmas.all():
-        t = f"Ёлка года {year}"
+    for t in await _prize_titles(db, user_id):
         if t not in titles:
             titles.append(t)
     return titles
+
+
+async def _xmas_titles(db: AsyncSession, user_id: int) -> list[str]:
+    """«Ёлка года <год>» — победитель голосования ёлок (compendium/tree.py), навсегда."""
+    from app.models import XmasContest
+    res = await db.execute(
+        select(XmasContest.year).where(XmasContest.winner_user_id == user_id).order_by(XmasContest.year)
+    )
+    return [f"Ёлка года {year}" for (year,) in res.all()]
+
+
+async def _prize_titles(db: AsyncSession, user_id: int) -> list[str]:
+    """Титулы-награды (за место в сезоне, за ёлку года): носятся с любого
+    уровня — уровневый замок PATCH /cosmetics на них не распространяется."""
+    return [*await _champion_titles(db, user_id), *await _xmas_titles(db, user_id)]
 
 
 async def _podium_frames(db: AsyncSession, user_id: int) -> dict:
@@ -379,8 +387,9 @@ async def update_cosmetics(
         if not t:
             current_user.comp_title = None
         else:
-            # Чемпионский титул — награда за место, носится с любого уровня
-            if lvl < UNLOCKS["title"] and t not in await _champion_titles(db, current_user.id):
+            # Чемпионский титул и «Ёлка года» — награды за место/голосование,
+            # носятся с любого уровня (замок — только на титулы за задания)
+            if lvl < UNLOCKS["title"] and t not in await _prize_titles(db, current_user.id):
                 raise HTTPException(400, f"Титулы открываются на уровне {UNLOCKS['title']}")
             earned = await _earned_titles(db, current_user.id)
             if t not in earned:

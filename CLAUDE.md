@@ -781,7 +781,17 @@ print-логи видны в `docker compose logs` с опозданием (не
   `[{uid, key, x, y, from_id?, from_name?}]`, x/y — доли 0..1, `burned`,
   `archived`), `xmas_ornaments` (экземпляры: shop / gift / tree /
   contest, одна строка = одна штука), `xmas_votes` (год+голосующий
-  unique), `xmas_contests` (год unique, победитель). Каталог в коде:
+  unique), `xmas_contests` (год unique, победитель). Ревью 02.12:
+  `MAX_PLACED`=60 — на СВОИ игрушки, подарки сверх лимита (клиенты
+  считают так же, `from_id`); `lock_user` (`SELECT users FOR UPDATE`) в
+  buy/gift/get_or_create_tree — дабл-тап/два устройства иначе списывали
+  дважды или ловили unique-500 на создании ёлки; `resolve_contest` под
+  `_RESOLVE_LOCK` + IntegrityError на unique года = «уже подведён»
+  (cron и догон при старте могут сойтись), объявление — отправитель
+  победитель, если он в чате, иначе создатель (как finale), ошибка
+  одного чата не травит остальные; титул «Ёлка года» — в
+  `api/compendium._prize_titles` (вместе с чемпионскими) и носится с
+  ЛЮБОГО уровня. Каталог в коде:
   `TREE_TYPES` (ель 0, сосна 60, туя 90, пихта 120, пальма 200, кактус
   200 ⛽), `ORNAMENTS` 48 шт. с источником shop (цена) / quest (id
   декабрьского задания: d120→⛄, x129→👑…) / cat (любое задание
