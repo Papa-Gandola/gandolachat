@@ -315,28 +315,16 @@ export const userApi = {
     getInstance().post("/api/users/web-push", sub),
   unregisterWebPush: (endpoint: string) =>
     getInstance().delete("/api/users/web-push", { data: { endpoint, keys: {} } }),
+  // Аватар — через XMLHttpRequest, как все файлы (см. uploadFileImpl): с SDK 57
+  // подменённый fetch не принимает RN-часть {uri, name, type} —
+  // «Unsupported FormDataPart implementation», на телефоне «не могу поставить
+  // аву» (хозяин 14.12; голосовые на этом же ловили в 0.9.0).
   uploadAvatar: async (file: { uri: string; name: string; type: string }): Promise<UserOut> => {
-    // Multipart via fetch (RN's fetch builds the boundary correctly for file parts).
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
     const form = new FormData();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     form.append("file", file as any);
-    const res = await fetch(`${API_URL}/api/users/avatar`, {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      body: form,
-    });
-    if (!res.ok) {
-      let detail = `Ошибка ${res.status}`;
-      try {
-        const body = (await res.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
-      } catch {
-        // non-JSON error body
-      }
-      throw new Error(detail);
-    }
-    return (await res.json()) as UserOut;
+    return xhrUpload<UserOut>(`${API_URL}/api/users/avatar`, form, token);
   },
 };
 
@@ -361,27 +349,13 @@ export const chatApi = {
   adminDeleteOldMessages: (beforeDays: number) =>
     getInstance().delete<{ deleted: number; before: string }>(`/api/chats/admin/messages/old?before_days=${beforeDays}`),
   stats: (chatId: number) => getInstance().get<ChatStats>(`/api/chats/${chatId}/stats`),
+  // Аватар группы — тоже XHR, а не fetch (см. userApi.uploadAvatar)
   uploadGroupAvatar: async (chatId: number, file: { uri: string; name: string; type: string }): Promise<ChatOut> => {
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
     const form = new FormData();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     form.append("file", file as any);
-    const res = await fetch(`${API_URL}/api/chats/${chatId}/avatar`, {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      body: form,
-    });
-    if (!res.ok) {
-      let detail = `Ошибка ${res.status}`;
-      try {
-        const body = (await res.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
-      } catch {
-        // non-JSON error body
-      }
-      throw new Error(detail);
-    }
-    return (await res.json()) as ChatOut;
+    return xhrUpload<ChatOut>(`${API_URL}/api/chats/${chatId}/avatar`, form, token);
   },
   getMessages: (chatId: number, limit = 50, beforeId?: number) => {
     const params = new URLSearchParams({ limit: String(limit) });
@@ -400,7 +374,7 @@ export const chatApi = {
 /** POST multipart через XMLHttpRequest (см. комментарий в uploadFile).
  *  Ошибку сервера разворачиваем в её `detail`, сетевой сбой — в
  *  «Network request failed», чтобы вызывающий ретраил только его. */
-function xhrUpload(url: string, form: FormData, token: string | null): Promise<MessageOut> {
+function xhrUpload<T = MessageOut>(url: string, form: FormData, token: string | null): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
@@ -409,7 +383,7 @@ function xhrUpload(url: string, form: FormData, token: string | null): Promise<M
       const raw = typeof xhr.response === "string" ? xhr.response : xhr.responseText;
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          resolve(JSON.parse(raw) as MessageOut);
+          resolve(JSON.parse(raw) as T);
         } catch {
           reject(new Error("Сервер вернул не JSON"));
         }
