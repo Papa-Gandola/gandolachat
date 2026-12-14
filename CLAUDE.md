@@ -1167,7 +1167,10 @@ react-navigation 7: `navigate` больше НЕ возвращается к э�
 голосовые) и вдобавок собирает всё тело в памяти JS. XHR у RN свой,
 нативный NetworkingModule стримит файл с диска; `FormData` Expo только
 дополняет (append/entries поверх `_parts`), `getParts()` цел. Не
-«упрощать» обратно на fetch.
+«упрощать» обратно на fetch. **Аватары (свой и группы) до 14.12 остались
+на fetch** и падали той же ошибкой («не могу поставить аву с телефона»,
+хозяин 14.12) — переведены на общий `xhrUpload<T>` (CHANGELOG_ID
+2026-12-14). Любой НОВЫЙ multipart на мобилке — только через него.
 Типы react-native-webrtc 124.0.8 в пакете битые (lib/typescript ссылается
 на vendor/event-target-shim, которого там нет — tsc «не видит»
 addEventListener): `scripts/patch-webrtc-types.js` в postinstall
