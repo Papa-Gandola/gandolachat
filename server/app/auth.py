@@ -17,7 +17,14 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return bcrypt.checkpw(plain.encode(), hashed.encode())
+    """Битый хэш в базе (14.12: хозяин вставил bcrypt-хэш в psql через
+    двойные кавычки bash — `$2b$12$…` потерял `$2`/`$1`) — это «неверный
+    пароль» и строка в логе, а не 500 на форме входа."""
+    try:
+        return bcrypt.checkpw(plain.encode(), (hashed or "").encode())
+    except ValueError as e:
+        print(f"[auth] битый password_hash в базе ({e}) — вход отклонён; перезапиши хэш, см. CLAUDE.md")
+        return False
 
 
 def create_access_token(user_id: int) -> str:

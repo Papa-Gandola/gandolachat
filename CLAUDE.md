@@ -74,6 +74,14 @@ print-логи видны в `docker compose logs` с опозданием (не
   его сохраняют. Отзыва токенов нет: выкинуть человека со всех устройств
   можно только сменой пароля + новым SECRET_KEY, а SECRET_KEY менять
   нельзя — значит, никак; утёкший токен живёт до конца срока.
+  **Сброс чужого пароля — только SQL** (ручки нет): хэш —
+  `docker compose exec -T server python -c "from app.auth import
+  hash_password; print(hash_password('…'))"`, в базу — через переменную
+  или heredoc, НЕ через `-c "… '$2b$12$…' …"` в двойных кавычках: bash
+  раскрывает `$2`/`$1`, хэш пишется битым, bcrypt кидает ValueError
+  «Invalid salt» (14.12 — 500 на входе у «Орецкий Грех»). С тех пор
+  `verify_password` ловит ValueError → «неверный пароль» + строка
+  `[auth] битый password_hash` в логе.
 - `app/api/auth.py` — register (is_approved=False → админам WS
   `new_pending_user`), login (403 до одобрения), approve/reject (админ),
   change-password. Reject удаляет ТОЛЬКО не-одобренных (гард: промах по
