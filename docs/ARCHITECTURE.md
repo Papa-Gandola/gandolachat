@@ -293,7 +293,7 @@ chats, poker, dota, compendium, apk_mirror, notes, polls, bugreport);
 | `DATABASE_URL` | `postgresql+asyncpg://gandola:gandola@localhost:5432/gandolachat` | compose подставляет хост `db` |
 | `SECRET_KEY` | плейсхолдер | подпись JWT. **Менять нельзя** — все токены протухнут |
 | `ALGORITHM` | `HS256` | |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | 10080 (7 дней) | клиенты обновляют токен через `/api/users/me` при каждом старте |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | 5 256 000 (10 лет) | фактически бессрочный (было 7 дней — разлогин после недели без запусков); клиенты обновляют токен через `/api/users/me` при каждом старте |
 | `UPLOAD_DIR` | `uploads` | том `uploads` в compose |
 | `MAX_FILE_SIZE_MB` | 50 | лимит для видео; прочие файлы — 10 МБ (захардкожено в chats.py) |
 | `MESSAGE_TTL_DAYS` | 2 | наследие, к сообщениям не применяется |
@@ -365,7 +365,8 @@ unique на `dota_account_id`; 0006 web_push_subscriptions; 0007
 
 ### 6.5 Аутентификация (`auth.py`, `api/auth.py`)
 
-- bcrypt для паролей, JWT HS256 с `sub = user_id`, срок 7 дней.
+- bcrypt для паролей, JWT HS256 с `sub = user_id`, срок 10 лет (с 14.12.2026;
+  раньше 7 дней). Отзыва токенов нет.
   `get_current_user` — зависимость FastAPI по `Authorization: Bearer`.
 - `POST /api/auth/register {username, password}` → пользователь с
   `is_approved=False`, `is_admin=False`; админам по WS летит

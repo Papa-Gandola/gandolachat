@@ -67,7 +67,13 @@ print-логи видны в `docker compose logs` с опозданием (не
   compendium_enabled), Message (reply_to, media_group_id, expires_at),
   Reaction, chat_members, read_receipts, PushToken (Expo), PokerTable/Seat,
   DotaMatch, CompendiumProfile, QuestCompletion.
-- `app/auth.py` — bcrypt + JWT (7 дней), get_current_user.
+- `app/auth.py` — bcrypt + JWT, get_current_user. **Срок токена — 10 лет**
+  (`ACCESS_TOKEN_EXPIRE_MINUTES`, хозяин 14.12 «уберём автоматический
+  разлогин»; было 7 дней — кто неделю не открывал приложение, вылетал
+  на форму входа). `/me` выдаёт свежий токен при каждом старте, клиенты
+  его сохраняют. Отзыва токенов нет: выкинуть человека со всех устройств
+  можно только сменой пароля + новым SECRET_KEY, а SECRET_KEY менять
+  нельзя — значит, никак; утёкший токен живёт до конца срока.
 - `app/api/auth.py` — register (is_approved=False → админам WS
   `new_pending_user`), login (403 до одобрения), approve/reject (админ),
   change-password. Reject удаляет ТОЛЬКО не-одобренных (гард: промах по
