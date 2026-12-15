@@ -68,6 +68,13 @@ export const ICON_PATHS = {
   external: '<path d="M14 4h6v6M20 4 10 14M18 13v6H5V6h6"/>',
   expand: '<path d="M4 14v6h6M20 10V4h-6M14 10l6-6M4 20l6-6"/>',
   collapse: '<path d="M4 4l6 6M10 4v6H4M20 20l-6-6M14 20v-6h6"/>',
+  // Новый интерфейс (v2): rail, сайдбар, шевроны
+  hash: '<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  "chevron-right": '<path d="M9 18l6-6-6-6"/>',
+  "chevron-down": '<path d="M6 9l6 6 6-6"/>',
+  "chevron-up": '<path d="M18 15l-6-6-6 6"/>',
+  layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h18"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   // Плитка звонка: «на весь экран» — уголки наружу, выход — уголки внутрь
   fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   "fullscreen-exit": '<path d="M3 8h3a2 2 0 0 0 2-2V3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M21 16h-3a2 2 0 0 0-2 2v3"/>',

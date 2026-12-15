@@ -1235,7 +1235,9 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                 maxWidth: "68%",
                 padding: "8px 12px",
                 ...bubbleStyle(senderMember),
-                background: isMine ? "var(--accent)" : "var(--bg-message)",
+                // --bubble-mine: в классике = --accent (#5865f2), в новом интерфейсе
+                // Lagoon — #2f6fe0 (светлый акцент #5cc8ff под белым текстом не читался)
+                background: isMine ? "var(--bubble-mine)" : "var(--bg-message)",
                 color: isMine ? "#fff" : "var(--text-primary)",
                 borderRadius: 16,
                 borderTopLeftRadius: isMine ? 16 : 4,

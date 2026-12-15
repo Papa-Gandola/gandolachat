@@ -35,8 +35,12 @@
   --radius: 8px;
   --radius-sm: 4px;
 
-  --font-sans: "Inter", "Twemoji Gandola", sans-serif;
-  --font-mono: "JetBrains Mono", "Consolas", "Twemoji Gandola", monospace;
+  /* Классика: Inter и JetBrains Mono тут НЕ стоят нарочно — файлов в сборке
+     раньше не было, и все видели системные Arial/Consolas; с 2.3.23 шрифты
+     лежат в сборке ради нового интерфейса (body.ui-v2, styles/v2.css), а
+     старый вид не меняем. */
+  --font-sans: "Twemoji Gandola", sans-serif;
+  --font-mono: "Consolas", "Twemoji Gandola", monospace;
 }
 
 /* Единый набор эмодзи (стиль «Б»): собранный из Twemoji COLRv1-шрифт,
@@ -113,8 +117,12 @@ body.theme-neo {
   --radius: 0px;
   --radius-sm: 0px;
 
-  --font-sans: "Inter", "Twemoji Gandola", sans-serif;
-  --font-mono: "JetBrains Mono", "Consolas", "Twemoji Gandola", monospace;
+  /* Классика: Inter и JetBrains Mono тут НЕ стоят нарочно — файлов в сборке
+     раньше не было, и все видели системные Arial/Consolas; с 2.3.23 шрифты
+     лежат в сборке ради нового интерфейса (body.ui-v2, styles/v2.css), а
+     старый вид не меняем. */
+  --font-sans: "Twemoji Gandola", sans-serif;
+  --font-mono: "Consolas", "Twemoji Gandola", monospace;
 }
 
 * {

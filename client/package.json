@@ -1,6 +1,6 @@
 {
   "name": "gandola-chat",
-  "version": "2.3.22",
+  "version": "2.3.23",
   "description": "GandolaChat — a simple Discord-like desktop messenger",
   "homepage": "https://github.com/Papa-Gandola/gandolachat",
   "author": {
@@ -17,6 +17,8 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@types/qrcode": "^1.5.6",
     "axios": "^1.7.2",
     "electron-updater": "^6.8.3",

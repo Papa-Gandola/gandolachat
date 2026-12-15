@@ -85,11 +85,15 @@ function applyNeoVariables(colors: NeoColors) {
 export function saveNeoColors(colors: NeoColors) {
   localStorage.setItem(NEO_COLORS_KEY, JSON.stringify(colors));
   applyNeoVariables(colors);
+  // Новый интерфейс считает палитру из этих цветов в JS (v2/theme.ts) —
+  // ему нужен сигнал, CSS-переменных ему мало.
+  listeners.forEach((l) => l(getTheme()));
 }
 
 export function resetNeoColors() {
   localStorage.removeItem(NEO_COLORS_KEY);
   applyNeoVariables(DEFAULT_NEO_COLORS);
+  listeners.forEach((l) => l(getTheme()));
 }
 
 export function applyTheme(theme: Theme) {

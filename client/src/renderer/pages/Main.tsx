@@ -16,6 +16,12 @@ import CompendiumPage from "../components/CompendiumPage";
 import { useTheme } from "../services/theme";
 import { APP_VERSION, CHANGELOG } from "../changelog";
 import Icon, { Gas } from "../components/Icon";
+import { useUi } from "../services/ui";
+import { useV2Theme } from "../v2/theme";
+import V2Rail, { RailMode } from "../v2/V2Rail";
+import V2Sidebar from "../v2/V2Sidebar";
+import { compendiumApi, CompendiumMe } from "../services/api";
+import { Dot } from "../v2/primitives";
 
 interface Props {
   token: string;
@@ -78,6 +84,33 @@ export default function Main({ token, user, onLogout }: Props) {
     return "chat";
   });
   const [showModeMenu, setShowModeMenu] = useState(false);
+  // Новый интерфейс (тумблер в настройках, services/ui.ts): rail режимов +
+  // сайдбар v2 вместо меню «GandolaChat ▾» и классического сайдбара;
+  // внутренние экраны пока прежние (переезжают по одному).
+  const ui = useUi();
+  const t2 = useV2Theme();
+  const [unreadTotal, setUnreadTotal] = useState(0);
+  // Для rail (кольцо уровня) и шапки (газ · уровень) — /api/compendium/me,
+  // перечитывается по карточкам Гандолиума в чатах и раз в 10 минут.
+  const [compMe, setCompMe] = useState<CompendiumMe | null>(null);
+  useEffect(() => {
+    if (ui !== "v2") return;
+    let alive = true;
+    const load = () => compendiumApi.me().then((r) => { if (alive) setCompMe(r.data); }).catch(() => {});
+    load();
+    const onMsg = (data: any) => {
+      if (typeof data?.content === "string" && data.content.startsWith("/quest_card")) load();
+    };
+    wsService.on("message", onMsg);
+    wsService.on("_ws_open", load);
+    const timer = setInterval(load, 10 * 60 * 1000);
+    return () => {
+      alive = false;
+      wsService.off("message", onMsg);
+      wsService.off("_ws_open", load);
+      clearInterval(timer);
+    };
+  }, [ui]);
   // Чаты, в которых сейчас открыты столы вместо переписки. На сессию, НЕ
   // persisted: ушёл из чата посреди раздачи и вернулся — стол на месте, а
   // после перезапуска все чаты открываются перепиской.
@@ -511,10 +544,36 @@ export default function Main({ token, user, onLogout }: Props) {
     return other?.username || "Unknown";
   }
 
+  // Rail v2: режим выводится из состояния, а не хранится отдельно
+  const railMode: RailMode = appMode === "compendium" ? "gandolium" : activeChat?.is_notes ? "notes" : "chat";
+  function setRailMode(m: RailMode) {
+    setViewingProfile(null);
+    setViewingGroupInfo(null);
+    if (m === "gandolium") { setAppMode("compendium"); return; }
+    if (m === "notes") { openNotes(); return; }
+    setAppMode("chat");
+    if (activeChat?.is_notes) setActiveChat(null);
+  }
+
+  const pingColor = connQuality === "good" ? (ui === "v2" ? t2.success : "#3ba55d") : connQuality === "ok" ? "#faa61a" : connQuality === "bad" ? "#ed4245" : "#72767d";
+
   return (
     <div style={s.root}>
       {/* Title bar */}
-      <div style={s.titleBar}>
+      <div style={{ ...s.titleBar, ...(ui === "v2" ? { background: t2.bgHeader, borderBottom: `1px solid ${t2.border}` } : {}) }}>
+        {ui === "v2" ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, WebkitAppRegion: "no-drag", fontFamily: t2.ui }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              <span style={{ width: 16, height: 16, borderRadius: t2.r.xs, background: t2.accent, color: t2.accentInk, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, fontFamily: t2.monoFont }}>G</span>
+              <span style={{ color: t2.text, fontWeight: 600, fontSize: 12.5 }}>Gandola{t2.mono ? <span style={{ color: t2.accent }}>Chat</span> : "Chat"}</span>
+            </span>
+            <span style={{ color: t2.textMuted, fontSize: 11, fontFamily: t2.monoFont }}>{`v${APP_VERSION}`}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10.5, color: t2.textMuted, fontFamily: t2.monoFont, padding: "1px 7px", background: t2.bgPanel, borderRadius: t2.r.pill }}>
+              <Dot t={t2} color={pingColor} size={6} />
+              {connQuality === "offline" ? "offline" : `${connPing} мс`}
+            </span>
+          </div>
+        ) : (
         <div style={{ display: "flex", alignItems: "center", gap: 6, position: "relative", WebkitAppRegion: "no-drag" }}>
           <button
             onClick={() => setShowModeMenu((v) => !v)}
@@ -590,10 +649,19 @@ export default function Main({ token, user, onLogout }: Props) {
             {connQuality === "offline" ? "offline" : `${connPing} мс`}
           </span>
         </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {ui === "v2" && compMe?.linked && (
+            <span title="Газ и уровень сезона" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: t2.textDim, fontFamily: t2.monoFont, WebkitAppRegion: "no-drag" }}>
+              <Gas size={12} /><span style={{ color: t2.gas, fontWeight: 700 }}>{compMe.gas ?? 0}</span>
+              <span style={{ color: t2.textMuted }}>ур. {compMe.level ?? 1}</span>
+            </span>
+          )}
         <div style={s.winControls}>
           <button style={s.winBtn} onClick={() => (window as any).electron?.minimize()}>─</button>
           <button style={s.winBtn} onClick={() => (window as any).electron?.maximize()}>□</button>
           <button style={{ ...s.winBtn, ...s.closeBtn }} onClick={() => setShowCloseDialog(true)}>✕</button>
+        </div>
         </div>
       </div>
 
@@ -634,6 +702,33 @@ export default function Main({ token, user, onLogout }: Props) {
       })}
 
       <div style={s.body}>
+        {ui === "v2" && (
+          <V2Rail
+            t={t2}
+            mode={railMode}
+            onMode={setRailMode}
+            unreadTotal={unreadTotal}
+            gandolium={compMe ? { level: compMe.level ?? 1, progress: compMe.level_progress ?? 0, target: compMe.level_target ?? 0, linked: !!compMe.linked } : null}
+            theme={theme}
+            onOpenProfile={() => { setViewingGroupInfo(null); setViewingProfile(currentUser); }}
+            onLogout={handleLogout}
+            onCheckUpdates={() => window.dispatchEvent(new CustomEvent("gandola-check-updates"))}
+          />
+        )}
+        {ui === "v2" ? (
+          <V2Sidebar
+            t={t2}
+            chats={chats}
+            currentUser={currentUser}
+            activeChatId={activeChat?.id ?? null}
+            onSelectChat={(c) => { setActiveChat(c); setViewingProfile(null); setViewingGroupInfo(null); leaveCompendiumForChat(); }}
+            onChatsUpdate={setChats}
+            onAvatarUpdate={setCurrentUser}
+            onOpenProfile={() => setViewingProfile(currentUser)}
+            onUnreadTotal={setUnreadTotal}
+            width={sidebarWidth}
+          />
+        ) : (
         <Sidebar
           chats={chats}
           currentUser={currentUser}
@@ -646,6 +741,7 @@ export default function Main({ token, user, onLogout }: Props) {
           onOpenNotes={openNotes}
           width={sidebarWidth}
         />
+        )}
         <div style={s.resizer} onMouseDown={() => setResizing(true)} />
 
         {viewingProfile ? (
