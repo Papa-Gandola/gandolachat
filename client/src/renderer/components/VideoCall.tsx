@@ -24,6 +24,32 @@ interface VideoEntry {
   stream: MediaStream;
 }
 
+type MiniPos = { x: number; y: number; w: number; h: number };
+type TilePos = { x: number; y: number; w: number; h: number };
+
+// Зажать плашку свёрнутого звонка в границы окна (40 сверху — тайтлбар).
+function clampMini(p: MiniPos): MiniPos {
+  const w = Math.max(180, Math.min(p.w, window.innerWidth - 8));
+  const h = Math.max(44, Math.min(p.h, window.innerHeight - 48));
+  return {
+    w, h,
+    x: Math.max(0, Math.min(window.innerWidth - w, p.x)),
+    y: Math.max(40, Math.min(window.innerHeight - h, p.y)),
+  };
+}
+
+// Абсолютно позиционированная плитка (свободный режим / «на всё приложение»):
+// min/max из базового videoWrap (280×210) обязаны сброситься, иначе
+// маленькие плитки колонки не ужимаются до 200px.
+function absTile(p: TilePos): React.CSSProperties {
+  return { position: "absolute", left: p.x, top: p.y, width: p.w, height: p.h, minWidth: 0, minHeight: 0, maxWidth: "none" };
+}
+
+// Колонка остальных участников в режиме «на всё приложение».
+const FILL_SIDE_W = 200;
+const FILL_SIDE_H = 150;
+const FILL_GAP = 10;
+
 function neoCtrl(activeColor?: string): React.CSSProperties {
   return {
     borderRadius: 0,
@@ -50,18 +76,37 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
   const [screenSources, setScreenSources] = useState<any[] | null>(null);
   const [screenShareAudio, setScreenShareAudio] = useState(false);
   const [enlarged, setEnlarged] = useState<string | null>(null);
+  // «На всё приложение»: id плитки, которая занимает всю область звонка,
+  // остальные — колонкой справа. «На весь экран» = то же + HTML-fullscreen
+  // оверлея (Electron переводит окно в полноэкранный режим сам).
+  const [fill, setFill] = useState<string | null>(null);
+  const [osFull, setOsFull] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridSize, setGridSize] = useState({ w: 0, h: 0 });
   const screenVideoRef = useRef<HTMLVideoElement>(null);
   const [minimized, setMinimized] = useState(false);
-  const [miniPos, setMiniPos] = useState(() => {
+  const [miniPos, setMiniPos] = useState<MiniPos>(() => {
     try {
       const raw = localStorage.getItem("callMiniPos");
       if (raw) {
         const p = JSON.parse(raw);
-        if (typeof p.x === "number" && typeof p.y === "number") return p;
+        if (typeof p.x === "number" && typeof p.y === "number") return clampMini(p);
       }
     } catch {}
-    return { x: window.innerWidth - 280 - 16, y: window.innerHeight - 60 - 80, w: 280, h: 52 };
+    return clampMini({ x: window.innerWidth - 280 - 16, y: window.innerHeight - 60 - 80, w: 280, h: 52 });
   });
+
+  // Плашка свёрнутого звонка обязана оставаться в окне: позиция хранится в
+  // localStorage, и после «свернул на большом окне → окно стало меньше»
+  // она восстанавливалась за краем (жалоба хозяина 15.12).
+  useEffect(() => {
+    if (!minimized) return;
+    const onResize = () => setMiniPos((p) => clampMini(p));
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [minimized]);
   const [callStartTime] = useState(Date.now());
   const [callDuration, setCallDuration] = useState("00:00");
   const [freeMode, setFreeMode] = useState(false);
@@ -432,6 +477,107 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
     return { x: 20 + (index % 3) * 300, y: 20 + Math.floor(index / 3) * 230, w: 280, h: 210 };
   }
 
+  // Порядок плиток как в разметке — по нему считается колонка справа.
+  const tileOrder: string[] = [
+    "self",
+    ...(screenStream ? ["screen"] : []),
+    ...remoteVideos.map((e) => `r${e.userId}`),
+    ...remoteScreens.map((e) => `screen-${e.userId}`),
+  ];
+
+  // Раскладка «на всё приложение»: выбранная плитка во всю область (минус
+  // колонка справа), остальные столбиком 200px; если не влезают по высоте —
+  // ужимаются.
+  function fillPos(id: string): TilePos {
+    const { w, h } = gridSize;
+    if (id === fill) return { x: 0, y: 0, w: Math.max(0, w - FILL_SIDE_W - FILL_GAP), h };
+    const others = tileOrder.filter((t) => t !== fill);
+    const n = Math.max(1, others.length);
+    const sideH = Math.max(60, Math.min(FILL_SIDE_H, Math.floor((h - FILL_GAP * (n - 1)) / n)));
+    const order = Math.max(0, others.indexOf(id));
+    return { x: Math.max(0, w - FILL_SIDE_W), y: order * (sideH + FILL_GAP), w: FILL_SIDE_W, h: sideH };
+  }
+
+  // Абсолютная позиция плитки: свободный режим (таскаем мышью) или
+  // «на всё приложение»; null — обычная сетка.
+  function posFor(id: string, index: number): TilePos | null {
+    if (freeMode) return getTilePos(id, index);
+    if (fill) return fillPos(id);
+    return null;
+  }
+
+  // Клик по плитке: в обычной сетке — фокус 50%, в режиме «на всё
+  // приложение» — клик по маленькой делает её главной.
+  function handleTileClick(id: string) {
+    if (freeMode) return;
+    if (fill) { if (id !== fill) setFill(id); return; }
+    setEnlarged(enlarged === id ? null : id);
+  }
+
+  function enterFill(id: string) { setFill(id); }
+  function exitFill() {
+    setFill(null);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  function enterFullscreen(id: string) {
+    setFill(id);
+    const el = overlayRef.current;
+    if (!el || !el.requestFullscreen) return;
+    el.requestFullscreen().catch((err) => console.warn("[call] fullscreen отклонён", err));
+  }
+
+  // Размер области плиток — для раскладки «на всё приложение».
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const measure = () => setGridSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [minimized, freeMode, !!fill]);
+
+  // Плитка, которую развернули, пропала (участник вышел, демонстрацию
+  // выключили) — обратно в сетку.
+  useEffect(() => {
+    if (fill && !tileOrder.includes(fill)) setFill(null);
+  }, [fill, tileOrder.join("|")]);
+
+  // Состояние полного экрана + выход из него при размонтировании (конец
+  // звонка в полноэкранном режиме не должен оставить окно во весь экран).
+  useEffect(() => {
+    const h = () => setOsFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", h);
+    return () => {
+      document.removeEventListener("fullscreenchange", h);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, []);
+
+  // Escape: в полном экране — выходим из него сами (Electron выходит и без
+  // нас, но событие глотаем, чтобы Main не закрыл чат под звонком), раскладка
+  // остаётся; в режиме «на всё приложение» — обратно в сетку. Capture-фаза:
+  // слушатель Main висит на window в bubble.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || minimized) return;
+      if (document.fullscreenElement) {
+        e.stopImmediatePropagation();
+        document.exitFullscreen().catch(() => {});
+        return;
+      }
+      if (fill) { e.stopImmediatePropagation(); e.preventDefault(); setFill(null); }
+    };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, [fill, minimized]);
+
+  function minimize() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setMiniPos((p) => clampMini(p));
+    setMinimized(true);
+  }
+
   function startDrag(id: string, e: React.MouseEvent, mode: "move" | "resize") {
     if (!freeMode) return;
     e.stopPropagation();
@@ -624,7 +770,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
   }
 
   return (
-    <div style={s.overlay}>
+    <div ref={overlayRef} style={s.overlay}>
       <div style={s.header}>
         {isNeo ? (
           <>
@@ -664,25 +810,27 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
           </div>
         )}
         <button
-          style={{ ...s.minimizeBtn, ...(isNeo ? { borderRadius: 0, border: "1px solid var(--border)", background: "transparent", color: "var(--accent)" } : {}) }}
-          onClick={() => setMinimized(true)}
-          title="Свернуть"
+          style={{ ...s.minimizeBtn, ...mono, ...(isNeo ? { borderRadius: 0, border: "1px solid var(--accent)", background: "rgba(10,10,10,0.85)", color: "var(--accent)", letterSpacing: "0.08em" } : {}) }}
+          onClick={minimize}
+          title="Свернуть звонок (переписка остаётся доступной)"
         >
-          <Icon name="collapse" size={16} strokeWidth={2.25} style={{ color: isNeo ? "var(--accent)" : "#fff" }} />
+          <Icon name="collapse" size={18} strokeWidth={2.25} style={{ color: isNeo ? "var(--accent)" : "#fff" }} />
+          <span>{isNeo ? "[СВЕРНУТЬ]" : "Свернуть"}</span>
         </button>
       </div>
 
-      <div style={freeMode ? s.videoGridFree : s.videoGrid}>
+      <div ref={gridRef} style={freeMode || fill ? s.videoGridFree : s.videoGrid}>
         {/* Local video */}
         {(() => {
-          const pos = freeMode ? getTilePos("self", 0) : null;
+          const pos = posFor("self", 0);
           return (
             <div
               data-tile-id="self"
+              className="call-tile"
               style={{
                 ...s.videoWrap,
-                ...(!freeMode && enlarged === "self" ? s.enlarged : {}),
-                ...(freeMode && pos ? { position: "absolute" as const, left: pos.x, top: pos.y, width: pos.w, height: pos.h } : {}),
+                ...(!pos && enlarged === "self" ? s.enlarged : {}),
+                ...(pos ? { ...absTile(pos) } : {}),
                 boxShadow: selfSpeaking && !muted ? (isNeo ? "0 0 0 2px var(--accent), 0 0 12px rgba(198,255,61,0.5)" : "0 0 0 3px #57f287") : "none",
                 transition: freeMode ? "none" : "box-shadow 0.15s",
                 cursor: freeMode ? "move" : "pointer",
@@ -690,17 +838,18 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
                 ...(isNeo ? { borderRadius: 0, border: "1px solid var(--border)" } : {}),
               }}
               onMouseDown={(e) => freeMode && startDrag("self", e, "move")}
-              onClick={() => !freeMode && setEnlarged(enlarged === "self" ? null : "self")}
+              onClick={() => handleTileClick("self")}
             >
               <video ref={localVideoRef} autoPlay muted playsInline style={{
-                ...(freeMode ? { width: "100%", height: "100%", objectFit: "cover" as const, pointerEvents: "none" as const } : (enlarged === "self" ? s.videoEnlarged : s.video)),
+                ...(pos ? { width: "100%", height: "100%", objectFit: fill === "self" ? ("contain" as const) : ("cover" as const), pointerEvents: "none" as const } : (enlarged === "self" ? s.videoEnlarged : s.video)),
                 display: videoOff ? "none" : "block",
               }} />
-              {videoOff && <CallAvatar name={currentUser.username} url={currentUser.avatar_url} isNeo={isNeo} />}
+              {videoOff && <CallAvatar name={currentUser.username} url={currentUser.avatar_url} isNeo={isNeo} centered={!!pos} />}
               {isNeo && <NeoCorners />}
               <span style={{ ...s.videoLabel, ...mono, ...(isNeo ? { background: "rgba(10,10,10,0.85)", color: "var(--accent)", borderRadius: 0, border: "1px solid var(--accent)", letterSpacing: "0.05em" } : {}) }}>
                 {isNeo ? "@вы" : "Вы"}
               </span>
+              {!freeMode && <TileTools id="self" fill={fill} osFull={osFull} isNeo={isNeo} onFill={enterFill} onFullscreen={enterFullscreen} onExit={exitFill} />}
               {freeMode && <div style={s.resizeCorner} onMouseDown={(e) => startDrag("self", e, "resize")} />}
             </div>
           );
@@ -708,62 +857,70 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Screen share tile */}
         {screenStream && (() => {
-          const pos = freeMode ? getTilePos("screen", 1) : null;
+          const pos = posFor("screen", 1);
           return (
             <div
               data-tile-id="screen"
+              className="call-tile"
               style={{
                 ...s.videoWrap,
-                ...(!freeMode && enlarged === "screen" ? s.enlarged : {}),
-                ...(freeMode && pos ? { position: "absolute" as const, left: pos.x, top: pos.y, width: pos.w, height: pos.h } : {}),
+                ...(!pos && enlarged === "screen" ? s.enlarged : {}),
+                ...(pos ? { ...absTile(pos) } : {}),
                 cursor: freeMode ? "move" : "pointer", border: "2px solid #5865f2",
                 willChange: freeMode ? "left, top, width, height" : "auto",
                 transition: freeMode ? "none" : "box-shadow 0.15s",
               }}
               onMouseDown={(e) => freeMode && startDrag("screen", e, "move")}
-              onClick={() => !freeMode && setEnlarged(enlarged === "screen" ? null : "screen")}
+              onClick={() => handleTileClick("screen")}
             >
-              <video ref={screenVideoRef} autoPlay muted playsInline style={freeMode ? { width: "100%", height: "100%", objectFit: "contain" as const, pointerEvents: "none" as const } : (enlarged === "screen" ? s.videoEnlarged : s.video)} />
+              <video ref={screenVideoRef} autoPlay muted playsInline style={pos ? { width: "100%", height: "100%", objectFit: "contain" as const, pointerEvents: "none" as const } : (enlarged === "screen" ? s.videoEnlarged : s.video)} />
               <span style={s.videoLabel}>Ваш экран</span>
+              {!freeMode && <TileTools id="screen" fill={fill} osFull={osFull} isNeo={isNeo} onFill={enterFill} onFullscreen={enterFullscreen} onExit={exitFill} />}
               {freeMode && <div style={s.resizeCorner} onMouseDown={(e) => startDrag("screen", e, "resize")} />}
             </div>
           );
         })()}
 
         {/* Remote videos (webcams) */}
-        {remoteVideos.map((entry, idx) => (
-          <RemoteVideo
-            key={`cam-${entry.userId}`}
-            entry={entry}
-            chat={chat}
-            enlarged={enlarged === String(entry.userId)}
-            deafened={deafened}
-            peerMuted={mutedPeers.has(entry.userId)}
-            peerVideoOff={videoOffPeers.has(entry.userId)}
-            peerScreenSharing={false}
-            volume={peerVolumes.get(entry.userId) ?? 100}
-            onVolumeChange={(v) => changePeerVolume(entry.userId, v)}
-            onClick={() => !freeMode && setEnlarged(enlarged === String(entry.userId) ? null : String(entry.userId))}
-            freeMode={freeMode}
-            freePos={freeMode ? getTilePos(`r${entry.userId}`, idx + 2) : null}
-            onStartDrag={(e, mode) => startDrag(`r${entry.userId}`, e, mode)}
-            isNeo={isNeo}
-          />
-        ))}
+        {remoteVideos.map((entry, idx) => {
+          const id = `r${entry.userId}`;
+          return (
+            <RemoteVideo
+              key={`cam-${entry.userId}`}
+              entry={entry}
+              chat={chat}
+              enlarged={enlarged === String(entry.userId)}
+              deafened={deafened}
+              peerMuted={mutedPeers.has(entry.userId)}
+              peerVideoOff={videoOffPeers.has(entry.userId)}
+              peerScreenSharing={false}
+              volume={peerVolumes.get(entry.userId) ?? 100}
+              onVolumeChange={(v) => changePeerVolume(entry.userId, v)}
+              onClick={() => { if (fill) handleTileClick(id); else handleTileClick(String(entry.userId)); }}
+              freeMode={freeMode}
+              freePos={posFor(id, idx + 2)}
+              fillLarge={fill === id}
+              onStartDrag={(e, mode) => startDrag(id, e, mode)}
+              isNeo={isNeo}
+              tools={!freeMode && <TileTools id={id} fill={fill} osFull={osFull} isNeo={isNeo} onFill={enterFill} onFullscreen={enterFullscreen} onExit={exitFill} />}
+            />
+          );
+        })}
 
         {/* Remote screens — rendered as separate tiles in addition to webcams */}
         {remoteScreens.map((entry, idx) => {
           const screenKey = `screen-${entry.userId}`;
-          const pos = freeMode ? getTilePos(screenKey, remoteVideos.length + idx + 2) : null;
+          const pos = posFor(screenKey, remoteVideos.length + idx + 2);
           const member = chat.members.find((m) => m.id === entry.userId);
           return (
             <div
               key={screenKey}
               data-tile-id={screenKey}
+              className="call-tile"
               style={{
                 ...s.videoWrap,
-                ...(!freeMode && enlarged === screenKey ? s.enlarged : {}),
-                ...(freeMode && pos ? { position: "absolute" as const, left: pos.x, top: pos.y, width: pos.w, height: pos.h } : {}),
+                ...(!pos && enlarged === screenKey ? s.enlarged : {}),
+                ...(pos ? { ...absTile(pos) } : {}),
                 cursor: freeMode ? "move" : "pointer",
                 border: isNeo ? "1px solid var(--accent)" : "2px solid #5865f2",
                 ...(isNeo ? { borderRadius: 0 } : {}),
@@ -771,19 +928,20 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
                 transition: freeMode ? "none" : "box-shadow 0.15s",
               }}
               onMouseDown={(e) => freeMode && startDrag(screenKey, e, "move")}
-              onClick={() => !freeMode && setEnlarged(enlarged === screenKey ? null : screenKey)}
+              onClick={() => handleTileClick(screenKey)}
             >
-              <RemoteScreenVideo stream={entry.stream} freeMode={!!freeMode} enlarged={enlarged === screenKey} deafened={deafened} />
+              <RemoteScreenVideo stream={entry.stream} freeMode={!!pos} enlarged={enlarged === screenKey} deafened={deafened} />
               {isNeo && <NeoCorners />}
               <span style={{ ...s.videoLabel, ...mono, ...(isNeo ? { background: "rgba(10,10,10,0.85)", color: "var(--accent)", borderRadius: 0, border: "1px solid var(--accent)", letterSpacing: "0.05em" } : {}) }}>
                 <Icon name="screen" size={12} style={{ marginRight: 4 }} />{isNeo ? `@${member?.username || "?"}_screen` : `${member?.username || "?"} (экран)`}
               </span>
+              {!freeMode && <TileTools id={screenKey} fill={fill} osFull={osFull} isNeo={isNeo} onFill={enterFill} onFullscreen={enterFullscreen} onExit={exitFill} />}
               {freeMode && <div style={s.resizeCorner} onMouseDown={(e) => { e.stopPropagation(); startDrag(screenKey, e, "resize"); }} />}
             </div>
           );
         })}
 
-        {remoteVideos.length === 0 && (
+        {remoteVideos.length === 0 && !fill && (
           <div style={s.waiting}>
             <span style={{ ...mono, ...(isNeo ? { color: "var(--accent)", letterSpacing: "0.05em" } : {}) }}>
               {isNeo ? "> ожидание_участников..." : "Ожидание участников..."}
@@ -945,7 +1103,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
         {/* Free mode (universe icon) */}
         <button
           style={{ ...s.ctrl, background: freeMode ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(freeMode ? "var(--accent)" : undefined) : {}) }}
-          onClick={() => { setFreeMode(!freeMode); setTilePositions(new Map()); }}
+          onClick={() => { exitFill(); setFreeMode(!freeMode); setTilePositions(new Map()); }}
           title="Свободный режим"
         >
           <Icon name="globe" size={20} strokeWidth={2} style={{ color: isNeo ? (freeMode ? "#0a0a0a" : "var(--accent)") : "#fff" }} />
@@ -977,13 +1135,17 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
   );
 }
 
-function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff, peerScreenSharing, volume, onVolumeChange, onClick, freeMode, freePos, onStartDrag, isNeo }: {
+function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff, peerScreenSharing, volume, onVolumeChange, onClick, freeMode, freePos, fillLarge, onStartDrag, isNeo, tools }: {
   entry: VideoEntry; chat: ChatOut; enlarged: boolean; deafened: boolean; peerMuted: boolean;
   peerVideoOff?: boolean; peerScreenSharing?: boolean;
   volume: number; onVolumeChange: (v: number) => void; onClick: () => void;
+  // freePos — абсолютная позиция (свободный режим ИЛИ «на всё приложение»),
+  // freeMode — только разрешение таскать/ресайзить.
   freeMode?: boolean; freePos?: { x: number; y: number; w: number; h: number } | null;
+  fillLarge?: boolean;
   onStartDrag?: (e: React.MouseEvent, mode: "move" | "resize") => void;
   isNeo?: boolean;
+  tools?: React.ReactNode;
 }) {
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
   const ref = useRef<HTMLVideoElement>(null);
@@ -1026,10 +1188,11 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
   return (
     <div
       data-tile-id={`remote-${entry.userId}`}
+      className="call-tile"
       style={{
         ...s.videoWrap,
-        ...(!freeMode && enlarged ? s.enlarged : {}),
-        ...(freeMode && freePos ? { position: "absolute" as const, left: freePos.x, top: freePos.y, width: freePos.w, height: freePos.h } : {}),
+        ...(!freePos && enlarged ? s.enlarged : {}),
+        ...(freePos ? { ...absTile(freePos) } : {}),
         cursor: freeMode ? "move" : "pointer",
         boxShadow: speaking ? (isNeo ? "0 0 0 2px var(--accent), 0 0 12px rgba(198,255,61,0.5)" : "0 0 0 3px #57f287") : "none",
         transition: freeMode ? "none" : "box-shadow 0.15s",
@@ -1041,7 +1204,7 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
       onContextMenu={(e) => { e.preventDefault(); setShowVolume(!showVolume); }}
     >
       <video ref={ref} autoPlay playsInline style={{
-        ...(freeMode ? { width: "100%", height: "100%", objectFit: (peerScreenSharing ? "contain" : "cover") as const, display: "block" } : (enlarged ? s.videoEnlarged : s.video)),
+        ...(freePos ? { width: "100%", height: "100%", objectFit: peerScreenSharing || fillLarge ? ("contain" as const) : ("cover" as const), display: "block" } : (enlarged ? s.videoEnlarged : s.video)),
         // Don't use display:none when peer turns video off — Chromium stops
         // decoding the whole element, audio included, and the call goes silent
         // until the next visibility flip. The avatar overlay below already
@@ -1052,19 +1215,22 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
       {freeMode && <div style={s.resizeCorner} onMouseDown={(e) => { e.stopPropagation(); onStartDrag?.(e, "resize"); }} />}
       {(peerVideoOff && !peerScreenSharing || entry.stream.getVideoTracks().length === 0) && member && (
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: isNeo ? "#0a0a0a" : "#18191c" }}>
-          <CallAvatar name={member.username} url={member.avatar_url} isNeo={isNeo} />
+          <CallAvatar name={member.username} url={member.avatar_url} isNeo={isNeo} centered />
         </div>
       )}
-      <button
-        style={{ ...s.pipBtn, ...(isNeo ? { borderRadius: 0, border: "1px solid var(--accent)", background: "rgba(10,10,10,0.85)", color: "var(--accent)" } : {}) }}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (ref.current && (ref.current as any).requestPictureInPicture) {
-            (ref.current as any).requestPictureInPicture().catch(() => {});
-          }
-        }}
-        title="В отдельное окно"
-      >⧉</button>
+      <div className="call-tile-tools" style={s.tileTools}>
+        {tools}
+        <button
+          style={{ ...s.tileBtn, ...(isNeo ? { borderRadius: 0, border: "1px solid var(--accent)", background: "rgba(10,10,10,0.85)", color: "var(--accent)" } : {}) }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (ref.current && (ref.current as any).requestPictureInPicture) {
+              (ref.current as any).requestPictureInPicture().catch(() => {});
+            }
+          }}
+          title="В отдельное окно"
+        >⧉</button>
+      </div>
       <span style={{ ...s.videoLabel, ...mono, ...(isNeo ? { background: "rgba(10,10,10,0.85)", color: "var(--accent)", borderRadius: 0, border: "1px solid var(--accent)", letterSpacing: "0.05em" } : {}) }}>
         {peerMuted && <Icon name="mic-off" size={12} style={{ marginRight: 4 }} />}
         {peerScreenSharing && <Icon name="screen" size={12} style={{ marginRight: 4 }} />}
@@ -1090,7 +1256,9 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-function CallAvatar({ name, url, isNeo }: { name: string; url: string | null; isNeo?: boolean }) {
+// centered — плитка произвольного размера (свободный режим / «на всё
+// приложение»): аватар по центру, а не по фиксированному отступу 280×210.
+function CallAvatar({ name, url, isNeo, centered }: { name: string; url: string | null; isNeo?: boolean; centered?: boolean }) {
   const colors = ["#5865f2", "#57f287", "#fee75c", "#ed4245", "#eb459e", "#faa61a", "#00b0f4"];
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -1098,13 +1266,47 @@ function CallAvatar({ name, url, isNeo }: { name: string; url: string | null; is
   const radius = isNeo ? 0 : "50%";
   const border = isNeo ? "2px solid var(--accent)" : "none";
   const fg = isNeo ? "var(--accent)" : "#fff";
+  const place: React.CSSProperties = centered
+    ? { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", margin: 0 }
+    : { margin: "65px auto" };
   return url ? (
     <img src={url.startsWith("http") ? url : `${BASE_URL}${url}`}
-      style={{ width: 80, height: 80, borderRadius: radius, border, objectFit: "cover", margin: "65px auto", display: "block" }} alt={name} />
+      style={{ width: 80, height: 80, borderRadius: radius, border, objectFit: "cover", display: "block", ...place }} alt={name} />
   ) : (
-    <div style={{ width: 80, height: 80, borderRadius: radius, border, background: bg, display: "flex", alignItems: "center", justifyContent: "center", color: fg, fontWeight: 700, fontSize: 32, margin: "65px auto", fontFamily: isNeo ? "var(--font-mono)" : undefined }}>
+    <div style={{ width: 80, height: 80, borderRadius: radius, border, background: bg, display: "flex", alignItems: "center", justifyContent: "center", color: fg, fontWeight: 700, fontSize: 32, fontFamily: isNeo ? "var(--font-mono)" : undefined, ...place }}>
       {name.charAt(0).toUpperCase()}
     </div>
+  );
+}
+
+// Кнопки плитки: «на всё приложение» (плитка на всю область звонка,
+// остальные колонкой справа) и «на весь экран» (то же + полноэкранное
+// окно). На развёрнутой плитке — обратные действия.
+function TileTools({ id, fill, osFull, isNeo, onFill, onFullscreen, onExit }: {
+  id: string; fill: string | null; osFull: boolean; isNeo: boolean;
+  onFill: (id: string) => void; onFullscreen: (id: string) => void; onExit: () => void;
+}) {
+  const large = fill === id;
+  const btn: React.CSSProperties = { ...s.tileBtn, ...(isNeo ? { borderRadius: 0, border: "1px solid var(--accent)", background: "rgba(10,10,10,0.85)", color: "var(--accent)" } : {}) };
+  return (
+    <>
+      <button
+        style={btn}
+        onClick={(e) => { e.stopPropagation(); large ? onExit() : onFill(id); }}
+        title={large ? "Обычный вид (Esc)" : "На всё приложение"}
+        data-tile-tool={large ? "unfill" : "fill"}
+      >
+        <Icon name={large ? "collapse" : "expand"} size={15} strokeWidth={2.25} />
+      </button>
+      <button
+        style={btn}
+        onClick={(e) => { e.stopPropagation(); large && osFull ? onExit() : onFullscreen(id); }}
+        title={large && osFull ? "Выйти из полного экрана (Esc)" : "На весь экран"}
+        data-tile-tool={large && osFull ? "unfullscreen" : "fullscreen"}
+      >
+        <Icon name={large && osFull ? "fullscreen-exit" : "fullscreen"} size={15} strokeWidth={2.25} />
+      </button>
+    </>
   );
 }
 
@@ -1180,10 +1382,13 @@ const s: Record<string, React.CSSProperties> = {
   header: { padding: "16px 0 8px", textAlign: "center", position: "relative" as const, width: "100%" },
   title: { color: "#fff", fontWeight: 700, fontSize: 18, display: "block" },
   subtitle: { color: "var(--text-muted)", fontSize: 14 },
+  // Крупная и с подписью: прежняя 40×24 с прозрачным фоном — «иногда не
+  // попадаешь, как будто кликается только стрелочка» (хозяин 15.12).
   minimizeBtn: {
-    position: "absolute" as const, right: 16, top: 16,
-    background: "rgba(255,255,255,0.1)", color: "#fff", border: "none",
-    borderRadius: 4, padding: "4px 12px", fontSize: 14, cursor: "pointer",
+    position: "absolute" as const, right: 16, top: 12,
+    background: "rgba(255,255,255,0.14)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)",
+    borderRadius: 6, padding: "0 14px 0 10px", height: 38, minWidth: 120, fontSize: 14, fontWeight: 600,
+    cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
   },
   videoGrid: {
     flex: 1, width: "100%", display: "flex", flexWrap: "wrap",
@@ -1208,10 +1413,15 @@ const s: Record<string, React.CSSProperties> = {
     background: "rgba(0,0,0,0.6)", color: "#fff",
     padding: "2px 8px", borderRadius: 4, fontSize: 12,
   },
-  pipBtn: {
-    position: "absolute" as const, top: 8, right: 8,
+  // Кнопки в правом верхнем углу плитки (на всё приложение / весь экран /
+  // PiP); видимость — класс .call-tile-tools в global.css.
+  tileTools: {
+    position: "absolute" as const, top: 8, right: 8, display: "flex", gap: 4, zIndex: 2,
+  },
+  tileBtn: {
     background: "rgba(0,0,0,0.6)", color: "#fff", border: "none",
-    width: 28, height: 28, borderRadius: 4, cursor: "pointer", fontSize: 14,
+    width: 30, height: 30, borderRadius: 4, cursor: "pointer", fontSize: 14,
+    display: "flex", alignItems: "center", justifyContent: "center",
   },
   resizeCorner: {
     position: "absolute" as const, right: 0, bottom: 0, width: 16, height: 16,

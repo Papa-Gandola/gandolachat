@@ -1424,7 +1424,13 @@ Single-instance lock; `BrowserWindow` 1280×800 (мин. 900×600), frameless,
   микрофона (`switchMicrophone`: «По умолчанию» = `audio:true`, новый
   трек ждём до 4 с, `micEpoch` перезапускает анализатор «говорю»),
   шаринг экрана (с системным звуком на Windows), громкость на участника,
-  свёрнутая плашка (`callMiniPos`), ободок «говорит».
+  свёрнутая плашка (`callMiniPos`, зажимается в окно при восстановлении и
+  на resize), ободок «говорит». Режимы плитки (2.3.22, `TileTools`):
+  «на всё приложение» (`fill` — плитка во всю область звонка, остальные
+  колонкой 200 px справа, раскладка абсолютная от размера сетки через
+  ResizeObserver) и «на весь экран» (то же + `requestFullscreen` оверлея:
+  Electron переводит окно в полноэкранный режим сам; Esc выходит, выход
+  из звонка снимает полный экран в cleanup).
 - Прочее: `FormattedText.tsx` (markdown-lite + спойлеры + ссылки),
   `Emoji.tsx`/`EmojiPicker.tsx`, `cosmetics.tsx` (`nameColor`,
   `CompBadge`, `CompStar`, `titleOf`, `glowStyle`, `bubbleStyle`,

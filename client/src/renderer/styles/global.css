@@ -277,6 +277,13 @@ body.theme-neo .msg-row-hover.msg-highlight {
   animation: neo-eye-blink 4s infinite;
 }
 
+/* Кнопки плитки звонка (на всё приложение / весь экран / PiP): видны
+   приглушённо всегда, целиком — при наведении на плитку. */
+.call-tile .call-tile-tools { opacity: 0.55; transition: opacity 0.15s; }
+.call-tile:hover .call-tile-tools,
+.call-tile .call-tile-tools:focus-within { opacity: 1; }
+.call-tile-tools button:hover { filter: brightness(1.35); }
+
 .neo-scanlines {
   position: relative;
 }
