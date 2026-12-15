@@ -20,6 +20,8 @@ import { useUi } from "../services/ui";
 import { useV2Theme } from "../v2/theme";
 import V2Rail, { RailMode } from "../v2/V2Rail";
 import V2Sidebar from "../v2/V2Sidebar";
+import V2ChatArea from "../v2/V2ChatArea";
+import V2Members from "../v2/V2Members";
 import { compendiumApi, CompendiumMe } from "../services/api";
 import { Dot } from "../v2/primitives";
 
@@ -90,6 +92,9 @@ export default function Main({ token, user, onLogout }: Props) {
   const ui = useUi();
   const t2 = useV2Theme();
   const [unreadTotal, setUnreadTotal] = useState(0);
+  // Панель участников в v2 сворачивается кнопкой в шапке чата (помнится)
+  const [membersOpen, setMembersOpen] = useState<boolean>(() => localStorage.getItem("gandola-v2-members") !== "false");
+  const toggleMembers = () => setMembersOpen((v) => { localStorage.setItem("gandola-v2-members", String(!v)); return !v; });
   // Для rail (кольцо уровня) и шапки (газ · уровень) — /api/compendium/me,
   // перечитывается по карточкам Гандолиума в чатах и раз в 10 минут.
   const [compMe, setCompMe] = useState<CompendiumMe | null>(null);
@@ -792,6 +797,23 @@ export default function Main({ token, user, onLogout }: Props) {
                 время раздачи, не прыгая между столом и чатом. */}
             {pokerChatColumn && (
               <div style={{ width: 380, flexShrink: 0, borderLeft: "1px solid var(--border)", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                {ui === "v2" ? (
+                  <V2ChatArea
+                    key={`chat-side-${activeChat.id}`}
+                    t={t2}
+                    compact
+                    chat={activeChat}
+                    currentUser={currentUser}
+                    onStartCall={() => startCall(activeChat)}
+                    activeCallUsers={activeCalls.get(activeChat.id) ?? []}
+                    onJoinCall={() => joinOngoingCall(activeChat)}
+                    onTakeOverCall={() => takeOverCall(activeChat)}
+                    inCallHere={callChat?.id === activeChat.id}
+                    allChats={chats}
+                    onOpenProfile={(u) => setViewingProfile(u)}
+                    onOpenChatInfo={(c) => setViewingGroupInfo(c)}
+                  />
+                ) : (
                 <ChatArea
                   key={`chat-side-${activeChat.id}`}
                   compact
@@ -806,7 +828,52 @@ export default function Main({ token, user, onLogout }: Props) {
                   onOpenProfile={(u) => setViewingProfile(u)}
                   onOpenChatInfo={(c) => setViewingGroupInfo(c)}
                 />
+                )}
               </div>
+            )}
+          </>
+        ) : activeChat && ui === "v2" ? (
+          <>
+            <div style={{ flex: 1, position: "relative", overflow: "hidden", minWidth: 0 }}>
+              <V2ChatArea
+                key={`chat-${activeChat.id}`}
+                t={t2}
+                chat={activeChat}
+                currentUser={currentUser}
+                onStartCall={() => startCall(activeChat)}
+                activeCallUsers={activeCalls.get(activeChat.id) ?? []}
+                onJoinCall={() => joinOngoingCall(activeChat)}
+                onTakeOverCall={() => takeOverCall(activeChat)}
+                inCallHere={callChat?.id === activeChat.id}
+                allChats={chats}
+                onOpenProfile={(u) => setViewingProfile(u)}
+                onOpenChatInfo={(c) => setViewingGroupInfo(c)}
+                onOpenPoker={() => setPokerOpen(activeChat.id, true)}
+                pendingOpenSearch={pendingChatSearch === activeChat.id}
+                pendingAddMember={pendingAddMember === activeChat.id}
+                onPendingHandled={() => { setPendingChatSearch(null); setPendingAddMember(null); }}
+                membersOpen={membersOpen}
+                onToggleMembers={activeChat.is_group ? toggleMembers : undefined}
+              />
+            </div>
+            {activeChat.is_group && membersOpen && (
+              <V2Members
+                t={t2}
+                chat={activeChat}
+                currentUser={currentUser}
+                onChatUpdate={handleChatUpdate}
+                onOpenProfile={(u) => setViewingProfile(u)}
+                activeCallUsers={activeCalls.get(activeChat.id) ?? []}
+                inCallHere={callChat?.id === activeChat.id}
+                onJoinCall={() => joinOngoingCall(activeChat)}
+                onTakeOverCall={() => takeOverCall(activeChat)}
+                onClose={toggleMembers}
+                onDeleteChat={activeChat.created_by === currentUser.id ? async () => {
+                  await chatApi.deleteChat(activeChat.id);
+                  setChats((prev) => prev.filter((c) => c.id !== activeChat.id));
+                  setActiveChat(null);
+                } : undefined}
+              />
             )}
           </>
         ) : activeChat ? (

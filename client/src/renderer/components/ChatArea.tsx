@@ -815,7 +815,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
 
       {/* Context menu */}
       {contextMenu && (
-        <div style={{ ...s.ctxMenu, left: contextMenu.x, top: contextMenu.y, transform: `translate(${contextMenu.flipX ? "-100%" : "0"}, ${contextMenu.flipY ? "-100%" : "0"})` }}>
+        <div data-ctx-menu style={{ ...s.ctxMenu, left: contextMenu.x, top: contextMenu.y, transform: `translate(${contextMenu.flipX ? "-100%" : "0"}, ${contextMenu.flipY ? "-100%" : "0"})` }}>
           <button style={s.ctxItem} onClick={() => { setReplyTo(contextMenu.msg); setContextMenu(null); }}>{ci("reply")}Ответить</button>
           <button style={s.ctxItem} onClick={() => { setForwardMsg(contextMenu.msg); setContextMenu(null); }}>{ci("forward")}Переслать</button>
           {canPin && (
@@ -1213,7 +1213,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
 }
 
 // «Заметки»: модалка создания напоминания — текст + пресеты времени/своё.
-function ReminderModal({ isNeo, onClose }: { isNeo: boolean; onClose: () => void }) {
+export function ReminderModal({ isNeo, onClose }: { isNeo: boolean; onClose: () => void }) {
   const [text, setText] = useState("");
   const [custom, setCustom] = useState("");
   const [err, setErr] = useState("");
@@ -1893,9 +1893,9 @@ function PokerInviteCard({ tableId, chatId, isNeo, isMine, senderName }: { table
   );
 }
 
-type ReadStatus = "sending" | "sent" | "delivered" | "read";
+export type ReadStatus = "sending" | "sent" | "delivered" | "read";
 
-function ReadBar({ status }: { status: ReadStatus }) {
+export function ReadBar({ status }: { status: ReadStatus }) {
   const fill = { sending: 0, sent: 1, delivered: 2, read: 3 }[status];
   const [pulse, setPulse] = React.useState(false);
   const prev = React.useRef(status);
@@ -2067,7 +2067,7 @@ function PollCardMsg({ poll, pollId, chatId, isNeo, isMine, canModerate, current
   );
 }
 
-function PollComposeModal({ isNeo, onClose, onCreate }: {
+export function PollComposeModal({ isNeo, onClose, onCreate }: {
   isNeo: boolean;
   onClose: () => void;
   onCreate: (data: { question: string; options: string[]; allow_multi: boolean; allow_add: boolean }) => Promise<void>;
