@@ -5,6 +5,9 @@ import { wsService } from "../services/ws";
 import { playCallRing, playCallEndSound } from "../services/sounds";
 import { useTheme } from "../services/theme";
 import Icon from "./Icon";
+import { createPortal } from "react-dom";
+import { V2Theme } from "../v2/theme";
+import { Btn, Chip, Dot, V2Avatar } from "../v2/primitives";
 
 interface Props {
   chat: ChatOut;
@@ -17,6 +20,17 @@ interface Props {
   // mesh по call_active, оффера нам никто не шлёт.
   joinExisting?: boolean;
   onEnd: () => void;
+  // Новый интерфейс: звонок рисуется ПОРТАЛАМИ в слоты Main — пане в
+  // основной области (сайдбар остаётся рабочим), свёрнутый — докнутая
+  // LIVE-полоса над чатом. Сам компонент живёт на верхнем уровне, чтобы
+  // звук не прерывался при смене чата. docked считает Main (другой чат,
+  // профиль, Гандолиум или нажали «Свернуть»).
+  v2?: V2Theme | null;
+  v2PaneEl?: HTMLElement | null;
+  v2BarEl?: HTMLElement | null;
+  docked?: boolean;
+  onDock?: () => void;
+  onExpand?: () => void;
 }
 
 interface VideoEntry {
@@ -58,7 +72,7 @@ function neoCtrl(activeColor?: string): React.CSSProperties {
   };
 }
 
-export default function VideoCall({ chat, currentUser, initiator, initiatorUserId, joinExisting, onEnd }: Props) {
+export default function VideoCall({ chat, currentUser, initiator, initiatorUserId, joinExisting, onEnd, v2, v2PaneEl, v2BarEl, docked, onDock, onExpand }: Props) {
   const theme = useTheme();
   const isNeo = theme === "neo";
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
@@ -85,7 +99,8 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridSize, setGridSize] = useState({ w: 0, h: 0 });
   const screenVideoRef = useRef<HTMLVideoElement>(null);
-  const [minimized, setMinimized] = useState(false);
+  const [minimizedState, setMinimized] = useState(false);
+  const minimized = v2 ? !!docked : minimizedState;
   const [miniPos, setMiniPos] = useState<MiniPos>(() => {
     try {
       const raw = localStorage.getItem("callMiniPos");
@@ -143,7 +158,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
     if (!minimized && screenVideoRef.current && screenStream) {
       screenVideoRef.current.srcObject = screenStream;
     }
-  }, [minimized]);
+  }, [minimized, v2PaneEl]);
 
   useEffect(() => {
     if (screenVideoRef.current && screenStream) {
@@ -593,8 +608,17 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
   function minimize() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (v2) { onDock?.(); return; }
     setMiniPos((p) => clampMini(p));
     setMinimized(true);
+  }
+
+  // «Фокус» в v2: лучшая плитка во всю область (чужой экран → свой экран →
+  // первый участник), остальные колонкой справа — раскладка fill
+  function focusBest() {
+    const best = remoteScreens[0] ? `screen-${remoteScreens[0].userId}` : screenStream ? "screen" : remoteVideos[0] ? `r${remoteVideos[0].userId}` : "self";
+    setFreeMode(false);
+    setFill(best);
   }
 
   function startDrag(id: string, e: React.MouseEvent, mode: "move" | "resize") {
@@ -701,6 +725,29 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
     window.addEventListener("mouseup", onUp);
   }
 
+  const ctrlBase: React.CSSProperties = v2 ? { ...s.ctrl, width: 44, height: 40, borderRadius: v2.r.md } : s.ctrl;
+  const hiddenAudios = remoteVideos.map((entry) => (
+    <HiddenAudio key={entry.userId} stream={entry.stream} deafened={deafened} volume={peerVolumes.get(entry.userId) ?? 100} />
+  ));
+
+  if (minimized && v2) {
+    return (
+      <>
+        {hiddenAudios}
+        {v2BarEl && createPortal(
+          <V2CallBar
+            t={v2} chat={chat} currentUser={currentUser} peerIds={remoteVideos.map((e) => e.userId)}
+            muted={muted} deafened={deafened} videoOff={videoOff} screenSharing={screenSharing || remoteScreens.length > 0}
+            duration={callDuration} usingRelay={usingRelay}
+            onMic={toggleMute} onDeafen={toggleDeafen} onCam={toggleVideo} onScreen={toggleScreenShare}
+            onExpand={() => onExpand?.()} onEnd={handleEnd}
+          />,
+          v2BarEl,
+        )}
+      </>
+    );
+  }
+
   if (minimized) {
     return (
       <>
@@ -788,8 +835,21 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
     );
   }
 
-  return (
-    <div ref={overlayRef} style={s.overlay}>
+  const pane = (
+    <div ref={overlayRef} data-v2-call-pane={v2 ? "1" : undefined} style={v2 ? { ...s.overlay, position: "relative", inset: "auto", zIndex: 1, background: v2.bg, width: "100%", height: "100%" } : s.overlay}>
+      {v2 ? (
+        <div style={{ height: 48, width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "0 10px 0 14px", borderBottom: `1px solid ${v2.border}`, background: v2.bgHeader, flexShrink: 0, boxSizing: "border-box" }}>
+          <Dot t={v2} color={v2.danger} blink />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 650, color: v2.text, fontFamily: v2.ui, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{chat.is_group ? "Групповой звонок" : "Звонок"} · {callName}</div>
+            <div style={{ fontSize: 10.5, color: usingRelay ? v2.warning : v2.textMuted, fontFamily: v2.monoFont }}>{remoteVideos.length + 1} в звонке · {callDuration}{usingRelay ? " · через запасной сервер — связь может быть хуже" : ""}</div>
+          </div>
+          <Chip t={v2} icon="layout" active={!fill && !freeMode} onClick={() => { exitFill(); setFreeMode(false); }}>Сетка</Chip>
+          <Chip t={v2} icon="expand" active={!!fill} onClick={focusBest}>Фокус</Chip>
+          <Chip t={v2} icon="globe" active={freeMode} onClick={() => { exitFill(); setFreeMode(!freeMode); setTilePositions(new Map()); }}>Свободно</Chip>
+          <Btn t={v2} kind="soft" size="sm" icon="collapse" onClick={minimize} title="Свернуть звонок (переписка остаётся доступной)">Свернуть</Btn>
+        </div>
+      ) : (
       <div style={s.header}>
         {isNeo ? (
           <>
@@ -837,6 +897,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
           <span>{isNeo ? "[СВЕРНУТЬ]" : "Свернуть"}</span>
         </button>
       </div>
+      )}
 
       <div ref={gridRef} style={freeMode || fill ? s.videoGridFree : s.videoGrid}>
         {/* Local video */}
@@ -1082,10 +1143,10 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
         </div>
       )}
 
-      <div style={s.controls}>
+      <div style={v2 ? { ...s.controls, gap: 6, padding: 6, margin: "10px 0 14px", borderRadius: v2.r.xl, background: v2.bgHeader, border: `1px solid ${v2.borderStrong}`, boxShadow: v2.shadow } : s.controls}>
         {/* Mic */}
         <button
-          style={{ ...s.ctrl, background: muted ? "#ed4245" : (isNeo ? "transparent" : "#3ba55d"), ...(isNeo ? neoCtrl(muted ? "#ed4245" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: muted ? "#ed4245" : (isNeo ? "transparent" : "#3ba55d"), ...(isNeo ? neoCtrl(muted ? "#ed4245" : undefined) : {}) }}
           onClick={toggleMute}
           title={muted ? "Включить микрофон" : "Выключить микрофон"}
         >
@@ -1094,7 +1155,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Video */}
         <button
-          style={{ ...s.ctrl, background: videoOff ? "#ed4245" : (isNeo ? "transparent" : "#3ba55d"), ...(isNeo ? neoCtrl(videoOff ? "#ed4245" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: videoOff ? "#ed4245" : (isNeo ? "transparent" : "#3ba55d"), ...(isNeo ? neoCtrl(videoOff ? "#ed4245" : undefined) : {}) }}
           onClick={toggleVideo}
           title={videoOff ? "Включить камеру" : "Выключить камеру"}
         >
@@ -1103,7 +1164,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Screen share */}
         <button
-          style={{ ...s.ctrl, background: screenSharing ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(screenSharing ? "var(--accent)" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: screenSharing ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(screenSharing ? "var(--accent)" : undefined) : {}) }}
           onClick={toggleScreenShare}
           title="Демонстрация экрана"
         >
@@ -1112,7 +1173,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Deafen */}
         <button
-          style={{ ...s.ctrl, background: deafened ? "#ed4245" : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(deafened ? "#ed4245" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: deafened ? "#ed4245" : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(deafened ? "#ed4245" : undefined) : {}) }}
           onClick={toggleDeafen}
           title={deafened ? "Включить звук" : "Заглушить всех"}
         >
@@ -1121,7 +1182,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Free mode (universe icon) */}
         <button
-          style={{ ...s.ctrl, background: freeMode ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(freeMode ? "var(--accent)" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: freeMode ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(freeMode ? "var(--accent)" : undefined) : {}) }}
           onClick={() => { exitFill(); setFreeMode(!freeMode); setTilePositions(new Map()); }}
           title="Свободный режим"
         >
@@ -1130,7 +1191,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Settings */}
         <button
-          style={{ ...s.ctrl, background: showSettings ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(showSettings ? "var(--accent)" : undefined) : {}) }}
+          style={{ ...ctrlBase, background: showSettings ? (isNeo ? "var(--accent)" : "#5865f2") : (isNeo ? "transparent" : "var(--bg-active)"), ...(isNeo ? neoCtrl(showSettings ? "var(--accent)" : undefined) : {}) }}
           onClick={() => setShowSettings(!showSettings)}
           title="Настройки"
         >
@@ -1139,7 +1200,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
 
         {/* Hangup */}
         <button
-          style={{ ...s.ctrl, ...s.hangup, ...(isNeo ? { borderRadius: 0, width: 80, height: 44, letterSpacing: "0.1em", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#fff", border: "1.5px solid #ed4245" } : {}) }}
+          style={{ ...ctrlBase, ...s.hangup, ...(v2 ? { borderRadius: v2.r.md, width: 60, height: 40 } : {}), ...(isNeo ? { borderRadius: 0, width: 80, height: 44, letterSpacing: "0.1em", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#fff", border: "1.5px solid #ed4245" } : {}) }}
           onClick={handleEnd}
           title="Завершить звонок"
         >
@@ -1150,6 +1211,37 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
           )}
         </button>
       </div>
+    </div>
+  );
+  // v2: пане уходит порталом в слот основной области; пока слота нет (первый
+  // кадр, смена экрана) — держим только звук
+  if (v2) return v2PaneEl ? createPortal(pane, v2PaneEl) : <>{hiddenAudios}</>;
+  return pane;
+}
+
+// Докнутая LIVE-полоса свёрнутого звонка (v2, макет V2CallBar): аватары
+// участников, таймер, микрофон/камера/демонстрация, развернуть, завершить.
+function V2CallBar({ t, chat, currentUser, peerIds, muted, deafened, videoOff, screenSharing, duration, usingRelay, onMic, onDeafen, onCam, onScreen, onExpand, onEnd }: {
+  t: V2Theme; chat: ChatOut; currentUser: UserOut; peerIds: number[];
+  muted: boolean; deafened: boolean; videoOff: boolean; screenSharing: boolean; duration: string; usingRelay: boolean;
+  onMic: () => void; onDeafen: () => void; onCam: () => void; onScreen: () => void; onExpand: () => void; onEnd: () => void;
+}) {
+  const name = chat.is_group ? chat.name : chat.members.find((m) => m.id !== currentUser.id)?.username;
+  const people = [currentUser, ...peerIds.map((id) => chat.members.find((m) => m.id === id)).filter(Boolean) as UserOut[]];
+  return (
+    <div data-v2-call-bar style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", borderBottom: `1px solid ${t.success}44`, background: `linear-gradient(90deg, ${t.success}12, ${t.bgSidebar})`, flexShrink: 0, position: "relative", zIndex: 3 }}>
+      <Dot t={t} color={t.success} blink />
+      <span style={{ fontSize: 11, fontWeight: 800, color: t.success, fontFamily: t.monoFont, letterSpacing: 1 }}>LIVE</span>
+      <div style={{ display: "flex" }}>{people.map((u, j) => <span key={u.id} style={{ marginLeft: j ? -8 : 0 }}><V2Avatar t={t} name={u.username} url={u.avatar_url} size={22} ring={t.bgSidebar} /></span>)}</div>
+      <span style={{ fontSize: 12, color: t.text, fontFamily: t.ui, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name} · <span style={{ color: t.textDim }}>{people.length} в звонке{usingRelay ? " · запасной сервер" : ""}</span></span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: t.success, fontFamily: t.monoFont, letterSpacing: 1 }}>{duration}</span>
+      <span style={{ flex: 1 }} />
+      <Btn t={t} kind={muted ? "danger" : "accentSoft"} size="sm" icon={muted ? "mic-off" : "mic"} title={muted ? "Включить микрофон" : "Выключить микрофон"} onClick={onMic} />
+      <Btn t={t} kind={videoOff ? "soft" : "accentSoft"} size="sm" icon={videoOff ? "cam-off" : "cam"} title={videoOff ? "Включить камеру" : "Выключить камеру"} onClick={onCam} />
+      <Btn t={t} kind={screenSharing ? "accentSoft" : "soft"} size="sm" icon="screen" title="Демонстрация экрана" onClick={onScreen} />
+      <Btn t={t} kind={deafened ? "danger" : "soft"} size="sm" icon={deafened ? "headphones-off" : "headphones"} title={deafened ? "Включить звук" : "Заглушить всех"} onClick={onDeafen} />
+      <Btn t={t} kind="soft" size="sm" icon="expand" onClick={onExpand} title="Развернуть звонок">Развернуть</Btn>
+      <Btn t={t} kind="danger" size="sm" icon="end" title="Завершить звонок" onClick={onEnd} />
     </div>
   );
 }
