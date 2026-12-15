@@ -22,6 +22,7 @@ import V2Rail, { RailMode } from "../v2/V2Rail";
 import V2Sidebar from "../v2/V2Sidebar";
 import V2ChatArea from "../v2/V2ChatArea";
 import V2Members from "../v2/V2Members";
+import V2CompendiumPage from "../v2/V2CompendiumPage";
 import { compendiumApi, CompendiumMe } from "../services/api";
 import { Dot } from "../v2/primitives";
 
@@ -767,6 +768,15 @@ export default function Main({ token, user, onLogout }: Props) {
               onOpenSearch={() => { setPendingChatSearch(viewingGroupInfo.id); setViewingGroupInfo(null); }}
               onAddMember={() => { setPendingAddMember(viewingGroupInfo.id); setViewingGroupInfo(null); }}
               onOpenUserProfile={(u) => { setViewingGroupInfo(null); setViewingProfile(u); }}
+            />
+          </div>
+        ) : appMode === "compendium" && ui === "v2" ? (
+          <div style={{ flex: 1, position: "relative", overflow: "hidden", minWidth: 0 }}>
+            <V2CompendiumPage
+              t={t2}
+              currentUser={currentUser}
+              onClose={() => setAppMode("chat")}
+              onOpenProfile={() => setViewingProfile(currentUser)}
             />
           </div>
         ) : appMode === "compendium" ? (
