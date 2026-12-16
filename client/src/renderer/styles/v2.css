@@ -1,0 +1,69 @@
+/* Новый интерфейс (body.ui-v2) — макет «GandolaChat v2» (15.12).
+   Один UX-скелет, две шкурки: Lagoon (= выбор темы «Discord») и Neo.
+   Цвета для inline-стилей берутся из объекта темы (v2/theme.ts); здесь —
+   шрифты, переопределение КЛАССИЧЕСКИХ переменных под палитру v2 (пока
+   внутренние экраны — ChatArea, Гандолиум, профиль — ещё старые, они
+   обязаны сидеть в той же палитре, что rail и сайдбар) и hover-состояния,
+   которые inline-стилям недоступны. */
+
+body.ui-v2 {
+  --font-sans: "Inter", "Twemoji Gandola", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Consolas", "Twemoji Gandola", monospace;
+}
+
+/* Lagoon: тема «Discord» в новом интерфейсе */
+body.ui-v2.theme-discord {
+  --bg-primary: #0c1220;
+  --bg-secondary: #0f172b;
+  --bg-tertiary: #0a0f1b;
+  --bg-hover: #141c30;
+  --bg-active: #16233b;
+  --bg-message: #121a2d;
+  --bg-input: #0a0f1b;
+  --bg-modal: #0f172b;
+
+  --text-primary: #e6ecf5;
+  --text-secondary: #8b99b3;
+  --text-muted: #5f6f8d;
+  --text-header: #ffffff;
+  --text-link: #5cc8ff;
+
+  --accent: #5cc8ff;
+  --accent-text: #061428;
+  --accent-hover: #42b8f5;
+  --accent-active: #2fa6e3;
+  --bubble-mine: #2f6fe0;
+
+  --danger: #ff6b8a;
+  --danger-hover: #e0506f;
+  --success: #3ddc84;
+  --warning: #ffb84d;
+
+  --scrollbar: #0a0f1b;
+  --scrollbar-thumb: #1f2b45;
+
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+/* Neo в v2 — та же палитра, что в классике (свои цвета из localStorage
+   применяются inline-переменными на body, см. services/theme.ts). */
+
+/* Hover-состояния каркаса */
+.v2-row { transition: background 0.1s; }
+.v2-row:hover { background: var(--v2-hover, rgba(255, 255, 255, 0.045)) !important; }
+.v2-btn { transition: background 0.1s, color 0.1s, filter 0.1s; }
+.v2-btn:hover { filter: brightness(1.2); }
+.v2-rail-btn { transition: border-radius 0.15s, background 0.1s, color 0.1s; }
+.v2-rail-btn:hover { color: var(--accent) !important; }
+.v2-chip:hover { filter: brightness(1.25); }
+
+/* Мигающая точка (LIVE, онлайн в Neo) */
+@keyframes v2-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0.25; } }
+.v2-blink { animation: v2-blink 1.3s step-end infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .v2-blink { animation: none; }
+}

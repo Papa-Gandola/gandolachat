@@ -357,6 +357,25 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
     onEnd();
   }
 
+  // Быстрые тумблеры микрофона/звука в карточке пользователя сайдбара v2:
+  // состояние наружу событием gandola-call-state, команды внутрь —
+  // gandola-call-toggle-mic / -deafen (подписка переставляется на каждое
+  // изменение, toggle* замыкают текущее состояние).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("gandola-call-state", { detail: { inCall: true, muted, deafened } }));
+    const onMic = () => toggleMute();
+    const onDeaf = () => toggleDeafen();
+    window.addEventListener("gandola-call-toggle-mic", onMic);
+    window.addEventListener("gandola-call-toggle-deafen", onDeaf);
+    return () => {
+      window.removeEventListener("gandola-call-toggle-mic", onMic);
+      window.removeEventListener("gandola-call-toggle-deafen", onDeaf);
+    };
+  }, [muted, deafened, remoteVideos, remoteScreens]);
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent("gandola-call-state", { detail: { inCall: false, muted: false, deafened: false } }));
+  }, []);
+
   function toggleMute() {
     const newMuted = !muted;
     const stream = webrtcService.getLocalStream();
