@@ -7,7 +7,7 @@ import PokerAssistPanel from "./PokerAssistPanel";
 import Icon, { Gas } from "./Icon";
 import { CardBackFace, hasCardBack } from "./CardBack";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 
 interface Props {
   chat: ChatOut;

@@ -1371,7 +1371,7 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
   );
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 
 // centered — плитка произвольного размера (свободный режим / «на всё
 // приложение»): аватар по центру, а не по фиксированному отступу 280×210.

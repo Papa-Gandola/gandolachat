@@ -9,7 +9,7 @@ import { wsService } from "../services/ws";
 // полки чужих трофеев, обратный отсчёт ротации, живое обновление по
 // карточкам в чате и в полночь МСК.
 
-export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 export const BLOOD = "#ff6a5e";
 export const GOLD = "#ffd24a";
 export const MONTHS_RU = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];

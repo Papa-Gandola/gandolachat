@@ -41,7 +41,7 @@ interface Props {
   onPendingHandled?: () => void;
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 
 export default function ChatArea({ chat, currentUser, onStartCall, activeCallUsers, onJoinCall, onTakeOverCall, inCallHere, allChats = [], onOpenProfile, onOpenChatInfo, onOpenPoker, compact = false, pendingOpenSearch, pendingAddMember, onPendingHandled }: Props) {
   const theme = useTheme();
@@ -1337,7 +1337,7 @@ function GroupHeaderAvatar({ chat, currentUser, isNeo }: { chat: ChatOut; curren
   const isCreator = chat.created_by === currentUser.id;
   const size = 28;
   const radius = isNeo ? 5 : "50%";
-  const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+  const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 
   async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -1923,7 +1923,7 @@ export function ReadBar({ status }: { status: ReadStatus }) {
 }
 
 function AvatarSmall({ name, url }: { name: string; url: string | null }) {
-  const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+  const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
   const colors = ["#5865f2", "#57f287", "#fee75c", "#ed4245", "#eb459e", "#faa61a", "#00b0f4"];
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);

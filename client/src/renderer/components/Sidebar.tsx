@@ -540,7 +540,7 @@ function Avatar({ url, name, size, isGroup }: { url: string | null; name: string
   const groupColor = isNeo ? "var(--accent)" : "#fff";
   return url ? (
     <img
-      src={url.startsWith("http") ? url : `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${url}`}
+      src={url.startsWith("http") ? url : `${import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io"}${url}`}
       style={{ width: size, height: size, borderRadius: radius, objectFit: "cover", flexShrink: 0 }}
       alt={name}
     />

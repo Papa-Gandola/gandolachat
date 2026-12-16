@@ -759,7 +759,9 @@ export default function Main({ token, user, onLogout }: Props) {
             onMode={setRailMode}
             unreadTotal={unreadTotal}
             gandolium={compMe ? { level: compMe.level ?? 1, progress: compMe.level_progress ?? 0, target: compMe.level_target ?? 0, linked: !!compMe.linked } : null}
+            theme={theme}
             onOpenSettings={() => openSettings()}
+            onCheckUpdates={() => window.dispatchEvent(new CustomEvent("gandola-check-updates"))}
           />
         )}
         {ui === "v2" ? (

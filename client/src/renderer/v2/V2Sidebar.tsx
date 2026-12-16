@@ -399,12 +399,18 @@ export default function V2Sidebar({ t, chats, currentUser, activeChatId, onSelec
           <Nick t={t} name={currentUser.username} user={currentUser} size={12.5} withLevel />
           <div style={{ color: t.textDim, fontSize: 11, fontFamily: t.ui, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentUser.status || (t.mono ? "// статус не задан" : "статус не задан")}</div>
         </div>
-        <Btn t={t} size="sm" icon={call.muted ? "mic-off" : "mic"} kind={call.inCall ? (call.muted ? "danger" : "accentSoft") : "ghost"} disabled={!call.inCall}
-             title={!call.inCall ? "Микрофон — в звонке" : call.muted ? "Включить микрофон" : "Выключить микрофон"}
-             onClick={() => window.dispatchEvent(new CustomEvent("gandola-call-toggle-mic"))} />
-        <Btn t={t} size="sm" icon={call.deafened ? "headphones-off" : "headphones"} kind={call.inCall ? (call.deafened ? "danger" : "accentSoft") : "ghost"} disabled={!call.inCall}
-             title={!call.inCall ? "Звук — в звонке" : call.deafened ? "Включить звук" : "Заглушить всех"}
-             onClick={() => window.dispatchEvent(new CustomEvent("gandola-call-toggle-deafen"))} />
+        {/* Микрофон и звук — только пока идёт звонок (хозяин 16.12: «зачем-то
+            отображаются» на главной) */}
+        {call.inCall && (
+          <>
+            <Btn t={t} size="sm" icon={call.muted ? "mic-off" : "mic"} kind={call.muted ? "danger" : "accentSoft"}
+                 title={call.muted ? "Включить микрофон" : "Выключить микрофон"}
+                 onClick={() => window.dispatchEvent(new CustomEvent("gandola-call-toggle-mic"))} />
+            <Btn t={t} size="sm" icon={call.deafened ? "headphones-off" : "headphones"} kind={call.deafened ? "danger" : "accentSoft"}
+                 title={call.deafened ? "Включить звук" : "Заглушить всех"}
+                 onClick={() => window.dispatchEvent(new CustomEvent("gandola-call-toggle-deafen"))} />
+          </>
+        )}
       </div>
     </aside>
   );
