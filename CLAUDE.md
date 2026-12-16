@@ -1674,6 +1674,18 @@ WhatsNewModal, тот его переиспользует). `components/Settings
   PWA тап по открытой клетке — по `accessibilityLabel` «Открыто: …»).
 - Клиент: `npm install && npx vite build`. Движок компендиума тестируется
   без БД (SimpleNamespace-строки + UserCtx).
+  **Тестовая Windows-сборка ИЗ КОНТЕЙНЕРА** (хозяин 16.12 «сделай тестовую
+  сборку на десктоп»; Actions из сессии запускать нельзя — 403): `npm run
+  build && npx electron-builder --win portable --publish never
+  --config.win.signAndEditExecutable=false --config.portable.artifactName=
+  'GandolaChat-Portable-${version}.exe'` → `release/*.exe` (~80 МБ),
+  отдать через SendUserFile. NSIS-установщик тут НЕ собрать: electron-builder
+  делает деинсталлятор, запуская установщик под wine, а wine (и wine32 после
+  `dpkg --add-architecture i386`) в песочнице падает на старте
+  («free(): invalid pointer»/segfault); `signAndEditExecutable=false`
+  пропускает rcedit (тоже wine) — у exe стандартная иконка и версия в
+  свойствах файла, на работу не влияет. Без VITE_* в окружении бандл
+  смотрит на прод (https-фолбэк) — для тестовой сборки так и надо.
 - Мобилка: `npm install` (postinstall патчит типы rn-webrtc) → `npx tsc
   --noEmit` (шум: TS1323 и две старые ошибки MessageSearchScreen — не
   чинить); веб-бандл `EXPO_OFFLINE=1 CI=1 npx expo export -p web
