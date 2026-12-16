@@ -68,6 +68,9 @@ export const ICON_PATHS = {
   external: '<path d="M14 4h6v6M20 4 10 14M18 13v6H5V6h6"/>',
   expand: '<path d="M4 14v6h6M20 10V4h-6M14 10l6-6M4 20l6-6"/>',
   collapse: '<path d="M4 4l6 6M10 4v6H4M20 20l-6-6M14 20v-6h6"/>',
+  // Плитка звонка: «на весь экран» — уголки наружу, выход — уголки внутрь
+  fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  "fullscreen-exit": '<path d="M3 8h3a2 2 0 0 0 2-2V3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M21 16h-3a2 2 0 0 0-2 2v3"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/><path d="M3 12h18"/>',
   logout: '<path d="m10 17 5-5-5-5M15 12H4M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
