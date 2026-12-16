@@ -67,7 +67,21 @@ print-логи видны в `docker compose logs` с опозданием (не
   compendium_enabled), Message (reply_to, media_group_id, expires_at),
   Reaction, chat_members, read_receipts, PushToken (Expo), PokerTable/Seat,
   DotaMatch, CompendiumProfile, QuestCompletion.
-- `app/auth.py` — bcrypt + JWT (7 дней), get_current_user.
+- `app/auth.py` — bcrypt + JWT, get_current_user. **Срок токена — 10 лет**
+  (`ACCESS_TOKEN_EXPIRE_MINUTES`, хозяин 14.12 «уберём автоматический
+  разлогин»; было 7 дней — кто неделю не открывал приложение, вылетал
+  на форму входа). `/me` выдаёт свежий токен при каждом старте, клиенты
+  его сохраняют. Отзыва токенов нет: выкинуть человека со всех устройств
+  можно только сменой пароля + новым SECRET_KEY, а SECRET_KEY менять
+  нельзя — значит, никак; утёкший токен живёт до конца срока.
+  **Сброс чужого пароля — только SQL** (ручки нет): хэш —
+  `docker compose exec -T server python -c "from app.auth import
+  hash_password; print(hash_password('…'))"`, в базу — через переменную
+  или heredoc, НЕ через `-c "… '$2b$12$…' …"` в двойных кавычках: bash
+  раскрывает `$2`/`$1`, хэш пишется битым, bcrypt кидает ValueError
+  «Invalid salt» (14.12 — 500 на входе у «Орецкий Грех»). С тех пор
+  `verify_password` ловит ValueError → «неверный пароль» + строка
+  `[auth] битый password_hash` в логе.
 - `app/api/auth.py` — register (is_approved=False → админам WS
   `new_pending_user`), login (403 до одобрения), approve/reject (админ),
   change-password. Reject удаляет ТОЛЬКО не-одобренных (гард: промах по
@@ -1153,7 +1167,10 @@ react-navigation 7: `navigate` больше НЕ возвращается к э�
 голосовые) и вдобавок собирает всё тело в памяти JS. XHR у RN свой,
 нативный NetworkingModule стримит файл с диска; `FormData` Expo только
 дополняет (append/entries поверх `_parts`), `getParts()` цел. Не
-«упрощать» обратно на fetch.
+«упрощать» обратно на fetch. **Аватары (свой и группы) до 14.12 остались
+на fetch** и падали той же ошибкой («не могу поставить аву с телефона»,
+хозяин 14.12) — переведены на общий `xhrUpload<T>` (CHANGELOG_ID
+2026-12-14). Любой НОВЫЙ multipart на мобилке — только через него.
 Типы react-native-webrtc 124.0.8 в пакете битые (lib/typescript ссылается
 на vendor/event-target-shim, которого там нет — tsc «не видит»
 addEventListener): `scripts/patch-webrtc-types.js` в postinstall
