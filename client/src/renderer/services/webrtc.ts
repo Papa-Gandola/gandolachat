@@ -61,6 +61,7 @@ class WebRTCService {
   private lastParticipants: number[] = [];
 
   onStream: OnStreamCallback | null = null;
+  onTrack: OnStreamCallback | null = null;
   onScreenStream: OnStreamCallback | null = null;
   onScreenEnded: OnPeerLeftCallback | null = null;
   onPeerLeft: OnPeerLeftCallback | null = null;
@@ -323,6 +324,10 @@ class WebRTCService {
 
     peer.on("track", (track, stream) => {
       console.log(`[WebRTC] ${purpose} track RECEIVED from`, targetUserId, track.kind, track.id.slice(0, 8), "readyState:", track.readyState);
+      // Видео, включённое собеседником позже, приходит дорожкой в УЖЕ
+      // известный поток — события stream не будет; плитке надо перецепить
+      // srcObject, иначе кадры так и не покажутся.
+      if (purpose === "webcam" && track.kind === "video") this.onTrack?.(targetUserId, stream);
     });
 
     peer.on("connect", () => {
@@ -399,11 +404,17 @@ class WebRTCService {
       const vSender = pc2.getSenders().find((s: any) => s.track?.kind === "video");
       if (vSender) {
         this._videoSenders.set(targetUserId, vSender as RTCRtpSender);
-      } else {
-        // Started audio-only (camera-off pref): add a null video transceiver so
-        // enableVideo() can replaceTrack without full renegotiation later.
+      } else if (initiator && this.localStream) {
+        // Старт без камеры: инициатор сразу кладёт в оффер пустую видео-линию,
+        // ОБЯЗАТЕЛЬНО с `streams` — это msid нашего потока. Без него дорожка,
+        // включённая позже, приезжала собеседнику «сиротой» (event.streams
+        // пуст), simple-peer такие молча пропускает, и камера, включённая
+        // после начала звонка, не доходила вообще (баг-репорт хозяина 16.12;
+        // так было и в 2.3.21 — проверено). Респондер линию НЕ добавляет: его
+        // транссивер не попадал ни в один оффер и оставался несогласованным,
+        // в enableVideo он берёт линию из оффера инициатора.
         try {
-          const transceiver = pc2.addTransceiver("video", { direction: "sendrecv" });
+          const transceiver = pc2.addTransceiver("video", { direction: "sendrecv", streams: [this.localStream] });
           this._videoSenders.set(targetUserId, transceiver.sender);
         } catch {}
       }
@@ -668,27 +679,45 @@ class WebRTCService {
   // Re-acquire the camera, add the new track to localStream, and push it to all peer senders.
   async enableVideo(): Promise<void> {
     if (!this.localStream) return;
-    const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const prefs = getDevicePrefs();
+    let camStream: MediaStream;
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: prefs.cam ? { deviceId: { exact: prefs.cam } } : true });
+    } catch {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    }
     const newTrack = camStream.getVideoTracks()[0];
     if (!newTrack) return;
     this.localStream.getVideoTracks().forEach((t) => { t.stop(); this.localStream!.removeTrack(t); });
     this.localStream.addTrack(newTrack);
-    this._videoSenders.forEach((sender) => {
-      (sender as any).replaceTrack(newTrack).catch(() => {});
-    });
-    // Транссивер, добавленный НЕ-инициатором при audio-only старте, ни разу
-    // не согласован (currentDirection === null): replaceTrack в него уходит
-    // в никуда, и собеседник (особенно телефон) кадров не получает. Такие
-    // соединения пересогласовываем — simple-peer дошлёт свежий оффер.
+    const ls = this.localStream;
+    // На каждом webcam-peer'е: берём линию видео — свою (инициатор завёл её
+    // в оффере) или ту, что пришла в оффере собеседника (респондер), кладём
+    // дорожку, привязываем к потоку (msid — иначе собеседник дорожку
+    // проигнорирует), открываем направление на отправку и, если линия ещё
+    // не согласована на отправку, пересогласовываем (у респондера simple-peer
+    // попросит инициатора прислать свежий оффер).
     this.peers.forEach((peer, uid) => {
       try {
         const pc2: RTCPeerConnection | undefined = (peer as any)._pc;
-        const sender = this._videoSenders.get(uid);
-        if (!pc2 || !sender) return;
-        const tr = pc2.getTransceivers().find((t) => t.sender === sender);
-        if (tr && tr.currentDirection == null) (peer as any).negotiate();
-      } catch {
-        // best-effort — обычный replaceTrack уже сделан
+        if (!pc2) return;
+        const known = this._videoSenders.get(uid);
+        const all = pc2.getTransceivers();
+        let tr = all.find((t) => known && t.sender === known && t.mid != null)
+          || all.find((t) => t.mid != null && t.receiver?.track?.kind === "video" && !t.sender.track && t.currentDirection !== "stopped" as any)
+          || all.find((t) => known && t.sender === known);
+        if (!tr) tr = pc2.addTransceiver("video", { direction: "sendrecv", streams: [ls] });
+        const sender = tr.sender;
+        this._videoSenders.set(uid, sender);
+        try { (sender as any).setStreams?.(ls); } catch { /* старый Chromium */ }
+        sender.replaceTrack(newTrack).catch((err) => console.error("[WebRTC] replaceTrack(video) failed", err));
+        if (tr.direction !== "sendrecv") tr.direction = "sendrecv";
+        const cd = tr.currentDirection;
+        const sending = cd === "sendrecv" || cd === "sendonly";
+        console.log(`[WebRTC] enableVideo → ${uid}: mid=${tr.mid} currentDirection=${cd} ${sending ? "replaceTrack" : "renegotiate"}`);
+        if (!sending) (peer as any).negotiate();
+      } catch (err) {
+        console.error("[WebRTC] enableVideo peer failed", uid, err);
       }
     });
   }

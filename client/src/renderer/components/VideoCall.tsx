@@ -37,6 +37,7 @@ interface Props {
 interface VideoEntry {
   userId: number;
   stream: MediaStream;
+  rev?: number; // растёт, когда в поток добавилась дорожка — плитка перецепляет srcObject
 }
 
 type MiniPos = { x: number; y: number; w: number; h: number };
@@ -321,6 +322,13 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
         const exists = prev.find((v) => v.userId === userId);
         if (exists) return prev.map((v) => v.userId === userId ? { ...v, stream } : v);
         return [...prev, { userId, stream }];
+      });
+    };
+    webrtcService.onTrack = (userId, stream) => {
+      setRemoteVideos((prev) => {
+        const exists = prev.find((v) => v.userId === userId);
+        if (!exists) return [...prev, { userId, stream }];
+        return prev.map((v) => v.userId === userId ? { ...v, stream, rev: (v.rev ?? 0) + 1 } : v);
       });
     };
 
@@ -1275,7 +1283,7 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
       ref.current.srcObject = entry.stream;
       ref.current.volume = deafened ? 0 : Math.min(volume / 100, 1);
     }
-  }, [entry.stream, volume, deafened]);
+  }, [entry.stream, entry.rev, volume, deafened]);
 
 
   // Voice activity detection
