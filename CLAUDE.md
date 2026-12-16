@@ -1674,8 +1674,19 @@ WhatsNewModal, тот его переиспользует). `components/Settings
   PWA тап по открытой клетке — по `accessibilityLabel` «Открыто: …»).
 - Клиент: `npm install && npx vite build`. Движок компендиума тестируется
   без БД (SimpleNamespace-строки + UserCtx).
-  **Тестовая Windows-сборка ИЗ КОНТЕЙНЕРА** (хозяин 16.12 «сделай тестовую
-  сборку на десктоп»; Actions из сессии запускать нельзя — 403): `npm run
+  **Тестовая Windows-сборка ДО мержа — лучший способ (16.12, сработало)**:
+  хозяин ставит тег на ветку PR — `git fetch origin <ветка> && git tag
+  v3.1.1-test origin/<ветка> && git push origin v3.1.1-test` → Release
+  срабатывает на любой `v*` и собирает ЧЕРНОВИК `v<версия из package.json>`
+  с нормальным Setup.exe; хозяин скачивает из черновика, Publish НЕ жмёт.
+  Настоящий тег после мержа находит тот же черновик и заменяет файлы
+  (грабля №15), тестовый тег потом удалить (`git push origin
+  :refs/tags/v3.1.1-test`). Пуш exe веткой в репо НЕ работает: GitHub
+  отбивает файлы >50 МБ предупреждением и >100 МБ ошибкой, а `git add -A`
+  на orphan-ветке без .gitignore утащил node_modules (чекаут обратно
+  снёс их из рабочей копии — `npm ci` заново).
+  **Тестовая Windows-сборка ИЗ КОНТЕЙНЕРА** (запасной путь; Actions из
+  сессии запускать нельзя — 403, релизы создавать тоже): `npm run
   build && npx electron-builder --win portable --publish never
   --config.win.signAndEditExecutable=false --config.portable.artifactName=
   'GandolaChat-Portable-${version}.exe'` → `release/*.exe` (~80 МБ),
