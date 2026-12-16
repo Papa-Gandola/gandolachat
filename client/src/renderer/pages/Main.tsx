@@ -95,6 +95,13 @@ export default function Main({ token, user, onLogout }: Props) {
   const [unreadTotal, setUnreadTotal] = useState(0);
   // Панель участников в v2 сворачивается кнопкой в шапке чата (помнится)
   const [membersOpen, setMembersOpen] = useState<boolean>(() => localStorage.getItem("gandola-v2-members") !== "false");
+  // Звонок в v2: пане в основной области, пока открыт чат звонка; иначе
+  // (другой чат, профиль, Гандолиум, «Свернуть») — докнутая полоса над
+  // содержимым. VideoCall остаётся на верхнем уровне и рисует порталами.
+  const [callDocked, setCallDocked] = useState(false);
+  const [callPaneEl, setCallPaneEl] = useState<HTMLDivElement | null>(null);
+  const [callBarEl, setCallBarEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => { setCallDocked(false); }, [callChat?.id]);
   const toggleMembers = () => setMembersOpen((v) => { localStorage.setItem("gandola-v2-members", String(!v)); return !v; });
   // Для rail (кольцо уровня) и шапки (газ · уровень) — /api/compendium/me,
   // перечитывается по карточкам Гандолиума в чатах и раз в 10 минут.
@@ -561,6 +568,16 @@ export default function Main({ token, user, onLogout }: Props) {
     if (activeChat?.is_notes) setActiveChat(null);
   }
 
+  const callPaneShown = ui === "v2" && !!callChat && !callDocked && activeChat?.id === callChat.id && !viewingProfile && !viewingGroupInfo && appMode !== "compendium";
+  function expandCall() {
+    if (!callChat) return;
+    setCallDocked(false);
+    setViewingProfile(null);
+    setViewingGroupInfo(null);
+    setAppMode("chat");
+    setActiveChat(callChat);
+  }
+
   const pingColor = connQuality === "good" ? (ui === "v2" ? t2.success : "#3ba55d") : connQuality === "ok" ? "#faa61a" : connQuality === "bad" ? "#ed4245" : "#72767d";
 
   return (
@@ -750,7 +767,12 @@ export default function Main({ token, user, onLogout }: Props) {
         )}
         <div style={s.resizer} onMouseDown={() => setResizing(true)} />
 
-        {viewingProfile ? (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+        {ui === "v2" && callChat && !callPaneShown && <div ref={setCallBarEl} style={{ flexShrink: 0 }} />}
+        <div style={{ flex: 1, display: "flex", minHeight: 0, minWidth: 0 }}>
+        {callPaneShown ? (
+          <div ref={setCallPaneEl} style={{ flex: 1, position: "relative", overflow: "hidden", minWidth: 0 }} />
+        ) : viewingProfile ? (
           <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
             <ProfilePage
               user={viewingProfile}
@@ -993,6 +1015,8 @@ export default function Main({ token, user, onLogout }: Props) {
             </div>
           </div>
         )}
+        </div>
+        </div>
       </div>
 
       {/* Close dialog */}
@@ -1054,6 +1078,12 @@ export default function Main({ token, user, onLogout }: Props) {
           initiatorUserId={callFrom}
           joinExisting={callJoinExisting}
           onEnd={endCall}
+          v2={ui === "v2" ? t2 : null}
+          v2PaneEl={callPaneEl}
+          v2BarEl={callBarEl}
+          docked={!callPaneShown}
+          onDock={() => setCallDocked(true)}
+          onExpand={expandCall}
         />
       )}
     </div>
