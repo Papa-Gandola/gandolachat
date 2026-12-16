@@ -1292,7 +1292,10 @@ axios, simple-peer 9 (WebRTC), electron-updater 6, qrcode. Версия в
 Lagoon). Общая логика сайдбаров — `components/useSidebarData.ts`, логика переписки
 — `components/useChatLogic.ts` (с 2.3.24; `ChatArea` и `v2/V2ChatArea`
 рисуют одно состояние по-разному; служебные карточки v2 — `v2/cards.tsx`,
-панель участников — `v2/V2Members.tsx`).
+панель участников — `v2/V2Members.tsx`), логика Гандолиума —
+`components/useCompendiumLogic.ts` (с 2.3.25; `CompendiumPage` и
+`v2/V2CompendiumPage` с четырьмя разделами ЗАДАНИЯ / СЕЗОН / СТАВКИ /
+КОЛЛЕКЦИЯ; редактор косметики и ёлка — общие классические компоненты).
 Источник макета — пакет дизайнера (`v2/README.md` в архиве).
 
 ### 8.1 Сборка и структура
