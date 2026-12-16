@@ -4,6 +4,7 @@ import { wsService } from "../services/ws";
 import { showChatNotification } from "../services/notify";
 import { playMessageSound } from "../services/sounds";
 import { filePreview, markerPreview } from "../services/markers";
+import { getNotifyPrefs } from "../services/prefs";
 
 // Вся логика переписки без разметки: сообщения и очередь отправки, WS
 // (новые/правки/удаления/реакции/прочитанность/опросы/закрепы/созыв),
@@ -144,7 +145,10 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
       if (!isMine) {
         const isMuted = JSON.parse(localStorage.getItem("mutedChats") || "[]").includes(chat.id);
         if (!isMuted) {
-          playMessageSound();
+          // Настройки → Уведомления (3.1.1): звук и системные уведомления
+          // можно выключить порознь; по умолчанию оба включены, как раньше
+          const prefs = getNotifyPrefs();
+          if (prefs.sound) playMessageSound();
           // Служебные маркеры (карточки компендиума и т.п.) — человеческим текстом
           const body = data.content ? (markerPreview(data.content) ?? data.content) : filePreview(data.file_name);
           showNotification(data.sender_username, body);
@@ -841,6 +845,7 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
   }
 
   function showNotification(title: string, body: string) {
+    if (!getNotifyPrefs().system) return;
     // Через реестр services/notify.ts — чтобы погасить по message_read с
     // другого устройства (телефон прочитал → уведомление на компе исчезает)
     showChatNotification(chat.id, title, body, () => {

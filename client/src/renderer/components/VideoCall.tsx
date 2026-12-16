@@ -3,6 +3,7 @@ import { ChatOut, UserOut } from "../services/api";
 import { webrtcService } from "../services/webrtc";
 import { wsService } from "../services/ws";
 import { playCallRing, playCallEndSound } from "../services/sounds";
+import { getDevicePrefs, saveDevicePrefs } from "../services/prefs";
 import { useTheme } from "../services/theme";
 import Icon from "./Icon";
 import { createPortal } from "react-dom";
@@ -137,14 +138,16 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
   const [micGain, setMicGain] = useState(100);
   // "" = системный микрофон по умолчанию (как при входе в звонок).
-  const [micDeviceId, setMicDeviceId] = useState<string>("");
+  // Стартовые значения — из Настроек → Звук и устройства (services/prefs.ts);
+  // выбор в звонке туда же записывается, чтобы следующий звонок начался с него
+  const [micDeviceId, setMicDeviceId] = useState<string>(() => getDevicePrefs().mic);
   // Растёт при каждой смене микрофона — перезапускает анализатор «говорю»:
   // MediaStreamSource привязан к дорожке на момент создания, после
   // replaceTrack он читал остановленную старую и ободок гас навсегда.
   const [micEpoch, setMicEpoch] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
   const [defaultMicLabel, setDefaultMicLabel] = useState<string>("");
-  const [outputDeviceId, setOutputDeviceId] = useState<string>("");
+  const [outputDeviceId, setOutputDeviceId] = useState<string>(() => getDevicePrefs().speaker);
   const [usingRelay, setUsingRelay] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const started = useRef(false);
@@ -1077,6 +1080,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
                 // (select — контролируемый, откатится сам).
                 await webrtcService.switchMicrophone(id, { muted, gain: micGain });
                 setMicDeviceId(id);
+                saveDevicePrefs({ mic: id });
                 setMicEpoch((n) => n + 1);
               } catch (err) {
                 console.error("[mic] change failed", err);
@@ -1103,6 +1107,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
                 }
                 // Push to every webcam peer (screen-share peers are independent)
                 webrtcService.replaceVideoTrack(newTrack);
+                saveDevicePrefs({ cam: e.target.value });
               } catch (err) { console.error("[cam] change failed", err); }
             }}>
               {videoDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Камера"}</option>)}
@@ -1116,6 +1121,7 @@ export default function VideoCall({ chat, currentUser, initiator, initiatorUserI
                 style={{ ...s.settingSelect, ...mono, ...(isNeo ? { borderRadius: 0 } : {}) }}
                 onChange={(e) => {
                   setOutputDeviceId(e.target.value);
+                  saveDevicePrefs({ speaker: e.target.value });
                   // Apply to every existing media element. New ones added later will
                   // pick it up via the effect below.
                   document.querySelectorAll("video, audio").forEach((el: any) => {

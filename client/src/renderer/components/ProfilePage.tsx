@@ -1,18 +1,15 @@
-import React, { useEffect, useState, useRef } from "react";
-import { UserOut, userApi, chatApi } from "../services/api";
+import React, { useState, useRef } from "react";
+import { UserOut, chatApi } from "../services/api";
 import { useTheme } from "../services/theme";
 import DotaRankBadge from "./DotaRankBadge";
 import { CompBadge, CompStar, CompTitle, frameStyle, frameClass, glowStyle, titleOf } from "./cosmetics";
 import Icon, { Gas } from "./Icon";
-import QRCode from "qrcode";
-import { bugReportMeta, getLogText } from "../services/logbuffer";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
-
-// QR ведёт на НАШ сервер: /apk зеркалирует свежий APK из релиза
-// mobile-latest (GitHub-CDN у местных провайдеров виснет на хвосте
-// закачки). Ссылка вечная — содержимое подменяет сам сервер.
-const APK_URL = `${BASE_URL}/apk`;
+// Логика профиля вынесена в хуки (общие с экраном «Настройки» нового
+// интерфейса, 3.1.1) — здесь только разметка классики.
+import {
+  BASE_URL, APK_URL, PWA_URL, useProfileEditor, useDotaLink, useBugReport, useApkInfo, useQrDataUrl,
+  avatarColor, formatLastSeen,
+} from "./useProfileLogic";
 
 interface Props {
   user: UserOut;
@@ -25,70 +22,15 @@ export default function ProfilePage({ user: initialUser, currentUser, onClose, o
   const theme = useTheme();
   const isNeo = theme === "neo";
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
-  const [user, setUser] = useState<UserOut>(initialUser);
-  const [editingName, setEditingName] = useState(false);
-  const [editingStatus, setEditingStatus] = useState(false);
-  const [editingAbout, setEditingAbout] = useState(false);
-  const [nameVal, setNameVal] = useState(user.username);
-  const [statusVal, setStatusVal] = useState(user.status || "");
-  const [aboutVal, setAboutVal] = useState(user.about || "");
-  const [error, setError] = useState("");
+  const {
+    user, setUser, isOwn,
+    editingName, setEditingName, editingStatus, setEditingStatus, editingAbout, setEditingAbout,
+    nameVal, setNameVal, statusVal, setStatusVal, aboutVal, setAboutVal,
+    error, saveName, saveStatus, saveAbout, uploadAvatar,
+  } = useProfileEditor(initialUser, currentUser, onUpdate);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const isOwn = user.id === currentUser.id;
-
-  useEffect(() => {
-    // Re-fetch user from server
-    if (user.id !== currentUser.id) {
-      userApi.getUser(user.id).then((res) => setUser(res.data)).catch(() => {});
-    } else {
-      userApi.me().then((res) => setUser(res.data.user)).catch(() => {});
-    }
-  }, [initialUser.id]);
-
-  async function saveName() {
-    if (!nameVal.trim() || nameVal === user.username) { setEditingName(false); return; }
-    try {
-      const res = await userApi.updateProfile({ username: nameVal.trim() });
-      setUser(res.data);
-      onUpdate(res.data);
-      setEditingName(false);
-      setError("");
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Ошибка");
-    }
-  }
-
-  async function saveStatus() {
-    try {
-      const res = await userApi.updateProfile({ status: statusVal });
-      setUser(res.data);
-      onUpdate(res.data);
-      setEditingStatus(false);
-    } catch {}
-  }
-
-  async function saveAbout() {
-    try {
-      const res = await userApi.updateProfile({ about: aboutVal });
-      setUser(res.data);
-      onUpdate(res.data);
-      setEditingAbout(false);
-    } catch {}
-  }
-
-  async function uploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const res = await userApi.uploadAvatar(file);
-    setUser(res.data);
-    onUpdate(res.data);
-  }
-
-  const colors = ["#5865f2", "#57f287", "#fee75c", "#ed4245", "#eb459e", "#faa61a", "#00b0f4"];
-  let hash = 0;
-  for (let i = 0; i < user.username.length; i++) hash = user.username.charCodeAt(i) + ((hash << 5) - hash);
-  const bg = colors[Math.abs(hash) % colors.length];
+  const bg = avatarColor(user.username);
 
   const neoLabel = (txt: string) => isNeo ? `// ${txt}` : txt;
   const neoInput: React.CSSProperties = isNeo ? { borderRadius: 0, fontFamily: "var(--font-mono)", border: "1px solid var(--accent)" } : {};
@@ -228,14 +170,7 @@ export default function ProfilePage({ user: initialUser, currentUser, onClose, o
           <div style={s.field}>
             <label style={{ ...s.label, ...mono, ...(isNeo ? { color: "var(--accent)" } : {}) }}>{neoLabel("ПОСЛЕДНИЙ ВИЗИТ")}</label>
             <div style={{ ...s.value, ...mono }}>
-              {(() => {
-                const d = new Date(user.last_seen);
-                const diff = Math.floor((Date.now() - d.getTime()) / 1000);
-                if (diff < 60) return "только что";
-                if (diff < 3600) return `${Math.floor(diff / 60)} мин. назад`;
-                if (diff < 86400) return `${Math.floor(diff / 3600)} ч. назад`;
-                return d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-              })()}
+              {formatLastSeen(user.last_seen)}
             </div>
           </div>
         )}
@@ -258,43 +193,14 @@ export default function ProfilePage({ user: initialUser, currentUser, onClose, o
 }
 
 function QrImg({ text, alt }: { text: string; alt: string }) {
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    let alive = true;
-    QRCode.toDataURL(text, { width: 264, margin: 1, color: { dark: "#000000", light: "#ffffff" } })
-      .then((url) => { if (alive) setSrc(url); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [text]);
+  const src = useQrDataUrl(text);
   if (!src) return <div style={{ width: 132, height: 132 }} />;
   return <img src={src} alt={alt} width={132} height={132} style={{ display: "block" }} />;
 }
 
 function MobileAppSection({ isNeo }: { isNeo: boolean }) {
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
-  const [apkInfo, setApkInfo] = useState<string | null>(null);
-
-  // Подпись берём со СВОЕГО сервера (/apk/info из meta.json зеркала), а не
-  // с api.github.com: GitHub у местных провайдеров душат (грабля №12), и
-  // строчка с версией у части людей молча не появлялась.
-  useEffect(() => {
-    let alive = true;
-    fetch(`${BASE_URL}/apk/info`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((info) => {
-        if (!alive) return;
-        const when = info?.updated_at;
-        const date = when ? new Date(when).toLocaleDateString("ru-RU") : "";
-        const mb = info?.size ? `${Math.round(info.size / 1048576)} МБ` : "";
-        const line = [info?.release_name, date && `от ${date}`, mb].filter(Boolean).join(" · ");
-        setApkInfo(info?.release_name ? line : `версия сборки неизвестна${mb ? ` · ${mb}` : ""}`);
-      })
-      .catch((code) => {
-        if (!alive) return;
-        setApkInfo(code === 404 ? "сборка ещё готовится — QR заработает чуть позже" : "версия сборки недоступна (сервер не отвечает)");
-      });
-    return () => { alive = false; };
-  }, []);
+  const apkInfo = useApkInfo();
 
   const card: React.CSSProperties = {
     flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
@@ -320,7 +226,7 @@ function MobileAppSection({ isNeo }: { isNeo: boolean }) {
         </div>
         <div style={card}>
           <span style={cardTitle}>🍏 Айфон</span>
-          <div style={qrBox}><QrImg text={`${BASE_URL}/app/`} alt="QR: открыть веб-версию" /></div>
+          <div style={qrBox}><QrImg text={PWA_URL} alt="QR: открыть веб-версию" /></div>
           <span style={hint}>Открой в Safari, дальше «Поделиться» → «На экран „Домой“».</span>
         </div>
       </div>
@@ -333,29 +239,7 @@ function MobileAppSection({ isNeo }: { isNeo: boolean }) {
 // админу (хозяину). Только в своём профиле; ничего выкачивать не надо.
 function BugReportSection({ isNeo }: { isNeo: boolean }) {
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const send = async () => {
-    if (busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await userApi.sendBugReport({
-        note: note.trim(),
-        log: getLogText(),
-        meta: bugReportMeta({ mode: localStorage.getItem("gandola-mode") || "chat" }),
-      });
-      setDone(res.data.file_name);
-      setNote("");
-    } catch (e: any) {
-      setErr(e.response?.data?.detail || "Не отправилось — проверь связь");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { note, setNote, busy, done, err, send } = useBugReport();
 
   return (
     <div style={s.field}>
@@ -402,55 +286,7 @@ function DotaSection({ user, isOwn, isNeo, onUser }: {
   onUser: (u: UserOut) => void;
 }) {
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const [confirmUnlink, setConfirmUnlink] = useState(false);
-  const linked = !!user.dota_account_id;
-
-  async function link() {
-    if (!input.trim() || busy) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const res = await userApi.linkSteam(input.trim());
-      onUser(res.data);
-      setInput("");
-    } catch (e: any) {
-      setErr(e.response?.data?.detail || "Не получилось — попробуй ещё раз");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function refresh() {
-    if (busy) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const res = await userApi.refreshSteam();
-      onUser(res.data);
-    } catch (e: any) {
-      setErr(e.response?.data?.detail || "Не получилось обновить");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function unlink() {
-    if (busy) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const res = await userApi.unlinkSteam();
-      onUser(res.data);
-      setConfirmUnlink(false);
-    } catch (e: any) {
-      setErr(e.response?.data?.detail || "Не получилось отвязать");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { input, setInput, busy, err, confirmUnlink, setConfirmUnlink, linked, link, refresh, unlink, setPresenceVisible } = useDotaLink(user, onUser);
 
   // Чужой профиль без привязки — секцию не показываем вовсе
   if (!isOwn && !linked) return null;
@@ -494,12 +330,7 @@ function DotaSection({ user, isOwn, isNeo, onUser }: {
               <input
                 type="checkbox"
                 checked={user.dota_presence_visible !== false}
-                onChange={async (e) => {
-                  try {
-                    const res = await userApi.updateProfile({ dota_presence_visible: e.target.checked });
-                    onUser(res.data);
-                  } catch { /* сеть мигнула — чекбокс вернётся со свежим /me */ }
-                }}
+                onChange={(e) => setPresenceVisible(e.target.checked)}
                 style={{ accentColor: "var(--accent)", width: 13, height: 13, cursor: "pointer" }}
               />
               <Icon name="pad" size={13} style={{ marginRight: 5 }} />показывать чату, что я сейчас в Доте
@@ -560,7 +391,7 @@ function DotaSection({ user, isOwn, isNeo, onUser }: {
 }
 
 
-function AdminCleanup({ isNeo }: { isNeo: boolean }) {
+export function AdminCleanup({ isNeo }: { isNeo: boolean }) {
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
   const [date, setDate] = useState<string>(() => {
     const d = new Date();

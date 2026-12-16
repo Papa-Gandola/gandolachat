@@ -23,6 +23,7 @@ import V2Sidebar from "../v2/V2Sidebar";
 import V2ChatArea from "../v2/V2ChatArea";
 import V2Members from "../v2/V2Members";
 import V2CompendiumPage from "../v2/V2CompendiumPage";
+import V2Settings, { SettingsSection } from "../v2/V2Settings";
 import { compendiumApi, CompendiumMe } from "../services/api";
 import { Dot } from "../v2/primitives";
 
@@ -95,6 +96,27 @@ export default function Main({ token, user, onLogout }: Props) {
   const [unreadTotal, setUnreadTotal] = useState(0);
   // Панель участников в v2 сворачивается кнопкой в шапке чата (помнится)
   const [membersOpen, setMembersOpen] = useState<boolean>(() => localStorage.getItem("gandola-v2-members") !== "false");
+  // Настройки v2 — полноэкранный оверлей (V2Settings); свой профиль в v2
+  // живёт там, чужие — по-прежнему ProfilePage. Раздел помнится на сессию.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("profile");
+  const openSettings = (section?: SettingsSection) => { if (section) setSettingsSection(section); setSettingsOpen(true); };
+  const openProfile = (u: UserOut) => {
+    setViewingGroupInfo(null);
+    if (ui === "v2" && u.id === currentUser.id) { openSettings("profile"); return; }
+    setViewingProfile(u);
+  };
+  // «Посмотреть заставку» из настроек: открыть Гандолиум и прокрутить
+  // ролик один раз, не трогая флаг «отключить заставку» (useCompendiumLogic
+  // ловит флаг на монтировании и событие, если уже открыт).
+  const playIntro = () => {
+    setSettingsOpen(false);
+    try { sessionStorage.setItem("gandolium.introOnce", "1"); } catch { /* ок */ }
+    setViewingProfile(null);
+    setViewingGroupInfo(null);
+    setAppMode("compendium");
+    setTimeout(() => window.dispatchEvent(new CustomEvent("gandola-play-intro")), 50);
+  };
   // Звонок в v2: пане в основной области, пока открыт чат звонка; иначе
   // (другой чат, профиль, Гандолиум, «Свернуть») — докнутая полоса над
   // содержимым. VideoCall остаётся на верхнем уровне и рисует порталами.
@@ -397,6 +419,11 @@ export default function Main({ token, user, onLogout }: Props) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // Открыты настройки v2 — Escape закрывает только их
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
       // В Гандолиуме Escape закрывает сам Гандолиум, не трогая выбранный чат
       if (appMode === "compendium") {
         setAppMode("chat");
@@ -412,7 +439,7 @@ export default function Main({ token, user, onLogout }: Props) {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [appMode, activeChat, pokerChats]);
+  }, [appMode, activeChat, pokerChats, settingsOpen]);
 
   useEffect(() => {
     if (!resizing) return;
@@ -732,10 +759,7 @@ export default function Main({ token, user, onLogout }: Props) {
             onMode={setRailMode}
             unreadTotal={unreadTotal}
             gandolium={compMe ? { level: compMe.level ?? 1, progress: compMe.level_progress ?? 0, target: compMe.level_target ?? 0, linked: !!compMe.linked } : null}
-            theme={theme}
-            onOpenProfile={() => { setViewingGroupInfo(null); setViewingProfile(currentUser); }}
-            onLogout={handleLogout}
-            onCheckUpdates={() => window.dispatchEvent(new CustomEvent("gandola-check-updates"))}
+            onOpenSettings={() => openSettings()}
           />
         )}
         {ui === "v2" ? (
@@ -747,7 +771,7 @@ export default function Main({ token, user, onLogout }: Props) {
             onSelectChat={(c) => { setActiveChat(c); setViewingProfile(null); setViewingGroupInfo(null); leaveCompendiumForChat(); }}
             onChatsUpdate={setChats}
             onAvatarUpdate={setCurrentUser}
-            onOpenProfile={() => setViewingProfile(currentUser)}
+            onOpenProfile={() => openProfile(currentUser)}
             onUnreadTotal={setUnreadTotal}
             width={sidebarWidth}
           />
@@ -789,7 +813,7 @@ export default function Main({ token, user, onLogout }: Props) {
               onClose={() => setViewingGroupInfo(null)}
               onOpenSearch={() => { setPendingChatSearch(viewingGroupInfo.id); setViewingGroupInfo(null); }}
               onAddMember={() => { setPendingAddMember(viewingGroupInfo.id); setViewingGroupInfo(null); }}
-              onOpenUserProfile={(u) => { setViewingGroupInfo(null); setViewingProfile(u); }}
+              onOpenUserProfile={(u) => openProfile(u)}
             />
           </div>
         ) : appMode === "compendium" && ui === "v2" ? (
@@ -798,7 +822,7 @@ export default function Main({ token, user, onLogout }: Props) {
               t={t2}
               currentUser={currentUser}
               onClose={() => setAppMode("chat")}
-              onOpenProfile={() => setViewingProfile(currentUser)}
+              onOpenProfile={() => openProfile(currentUser)}
             />
           </div>
         ) : appMode === "compendium" ? (
@@ -806,7 +830,7 @@ export default function Main({ token, user, onLogout }: Props) {
             <CompendiumPage
               currentUser={currentUser}
               onClose={() => setAppMode("chat")}
-              onOpenProfile={() => setViewingProfile(currentUser)}
+              onOpenProfile={() => openProfile(currentUser)}
             />
           </div>
         ) : activeChat && pokerChats.has(activeChat.id) ? (
@@ -842,7 +866,7 @@ export default function Main({ token, user, onLogout }: Props) {
                     onTakeOverCall={() => takeOverCall(activeChat)}
                     inCallHere={callChat?.id === activeChat.id}
                     allChats={chats}
-                    onOpenProfile={(u) => setViewingProfile(u)}
+                    onOpenProfile={(u) => openProfile(u)}
                     onOpenChatInfo={(c) => setViewingGroupInfo(c)}
                   />
                 ) : (
@@ -857,7 +881,7 @@ export default function Main({ token, user, onLogout }: Props) {
                   onTakeOverCall={() => takeOverCall(activeChat)}
                   inCallHere={callChat?.id === activeChat.id}
                   allChats={chats}
-                  onOpenProfile={(u) => setViewingProfile(u)}
+                  onOpenProfile={(u) => openProfile(u)}
                   onOpenChatInfo={(c) => setViewingGroupInfo(c)}
                 />
                 )}
@@ -878,7 +902,7 @@ export default function Main({ token, user, onLogout }: Props) {
                 onTakeOverCall={() => takeOverCall(activeChat)}
                 inCallHere={callChat?.id === activeChat.id}
                 allChats={chats}
-                onOpenProfile={(u) => setViewingProfile(u)}
+                onOpenProfile={(u) => openProfile(u)}
                 onOpenChatInfo={(c) => setViewingGroupInfo(c)}
                 onOpenPoker={() => setPokerOpen(activeChat.id, true)}
                 pendingOpenSearch={pendingChatSearch === activeChat.id}
@@ -894,7 +918,7 @@ export default function Main({ token, user, onLogout }: Props) {
                 chat={activeChat}
                 currentUser={currentUser}
                 onChatUpdate={handleChatUpdate}
-                onOpenProfile={(u) => setViewingProfile(u)}
+                onOpenProfile={(u) => openProfile(u)}
                 activeCallUsers={activeCalls.get(activeChat.id) ?? []}
                 inCallHere={callChat?.id === activeChat.id}
                 onJoinCall={() => joinOngoingCall(activeChat)}
@@ -921,7 +945,7 @@ export default function Main({ token, user, onLogout }: Props) {
                 onTakeOverCall={() => takeOverCall(activeChat)}
                 inCallHere={callChat?.id === activeChat.id}
                 allChats={chats}
-                onOpenProfile={(u) => setViewingProfile(u)}
+                onOpenProfile={(u) => openProfile(u)}
                 onOpenChatInfo={(c) => setViewingGroupInfo(c)}
                 onOpenPoker={() => setPokerOpen(activeChat.id, true)}
                 pendingOpenSearch={pendingChatSearch === activeChat.id}
@@ -1017,6 +1041,22 @@ export default function Main({ token, user, onLogout }: Props) {
         )}
         </div>
         </div>
+        {ui === "v2" && settingsOpen && (
+          <V2Settings
+            t={t2}
+            section={settingsSection}
+            onSection={setSettingsSection}
+            currentUser={currentUser}
+            onUserUpdate={setCurrentUser}
+            chats={chats}
+            onChatsUpdate={setChats}
+            compMe={compMe}
+            theme={theme}
+            onClose={() => setSettingsOpen(false)}
+            onLogout={handleLogout}
+            onPlayIntro={playIntro}
+          />
+        )}
       </div>
 
       {/* Close dialog */}
@@ -1037,7 +1077,7 @@ export default function Main({ token, user, onLogout }: Props) {
               </button>
             </div>
           </div>
-        </div>
+      </div>
       )}
 
       {/* Video call overlay — lives at top level, persists across chat switches */}
@@ -1105,7 +1145,7 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 4, fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center",
   },
   closeBtn: { color: "var(--text-muted)" },
-  body: { flex: 1, display: "flex", overflow: "hidden" },
+  body: { flex: 1, display: "flex", overflow: "hidden", position: "relative" },
   resizer: { width: 4, cursor: "col-resize", background: "var(--border)", flexShrink: 0 },
   closeDialogOverlay: { position: "fixed" as const, inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 500 },
   closeDialog: { background: "var(--bg-primary)", borderRadius: 8, padding: 24, width: 320, boxShadow: "0 8px 32px rgba(0,0,0,0.5)" },

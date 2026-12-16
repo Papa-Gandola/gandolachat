@@ -1,5 +1,6 @@
 import SimplePeer from "simple-peer";
 import { wsService } from "./ws";
+import { getDevicePrefs } from "./prefs";
 
 export interface PeerEntry {
   peer: SimplePeer.Instance;
@@ -201,7 +202,18 @@ class WebRTCService {
     return this.localStream;
   }
 
+  // Микрофон/камера из Настроек → Звук и устройства (3.1.1); пусто = как
+  // раньше (audio: true). Выбранное устройство пропало — падаем на обычный
+  // запрос, а не оставляем человека без звука.
   private async _getMedia(video: boolean): Promise<MediaStream> {
+    const prefs = getDevicePrefs();
+    const audio: MediaTrackConstraints | boolean = prefs.mic ? { deviceId: { exact: prefs.mic } } : true;
+    const vid: MediaTrackConstraints | boolean = video ? (prefs.cam ? { deviceId: { exact: prefs.cam } } : true) : false;
+    if (prefs.mic || (video && prefs.cam)) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio, video: vid });
+      } catch { /* устройство недоступно — ниже обычный путь */ }
+    }
     try {
       return await navigator.mediaDevices.getUserMedia({ audio: true, video });
     } catch {
