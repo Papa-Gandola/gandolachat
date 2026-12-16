@@ -1,0 +1,37 @@
+# Тестовая сборка десктопа с любой ветки БЕЗ релиза: Actions → «Desktop
+# test build» → Run workflow → выбрать ветку → через ~5 минут в сводке
+# прогона появится артефакт gandolachat-windows с GandolaChat-Setup-x.y.z.exe.
+# Ставится поверх обычной установки (тот же appId); обратно — установить
+# Setup.exe опубликованного релиза. Сервер — прод (адрес из секретов, как у
+# релиза), поэтому тестовая сборка годится только для правок клиента.
+# Сам релиз по-прежнему делает release.yml по тегу v*.
+name: Desktop test build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+        working-directory: client
+      # --publish never: никаких черновиков релиза, только файлы в client/release
+      - run: npm run build && npx electron-builder --win --publish never
+        working-directory: client
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_WS_URL: ${{ secrets.VITE_WS_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gandolachat-windows
+          path: client/release/GandolaChat-Setup-*.exe
+          retention-days: 14
+          if-no-files-found: error
