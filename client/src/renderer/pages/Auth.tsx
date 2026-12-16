@@ -1,75 +1,24 @@
-import React, { useState } from "react";
-import { authApi } from "../services/api";
+import React from "react";
 import { useTheme } from "../services/theme";
 import Icon from "../components/Icon";
+import { useAuthLogic } from "./useAuthLogic";
+
+// Логика входа — в хуке useAuthLogic (общий с V2Auth нового интерфейса,
+// 3.1.1); здесь только классическая разметка.
+export { describeAuthError } from "./useAuthLogic";
 
 interface Props {
   onLogin: (token: string, user: any) => void;
-}
-
-// Человеческий текст ошибки входа. Раньше всё, что без `detail` от сервера,
-// показывалось как «Ошибка. Попробуй снова» — и человек с правильным
-// паролем, у которого просто нет связи с сервером (DNS, провайдер, VPN,
-// антивирус), думал, что ошибся в пароле (02.10: у одного друга «иногда
-// не пускает с правильным паролем», у него же не доходят звонки — одна
-// и та же сеть). Код ошибки (ERR_NETWORK, ECONNABORTED) — для баг-репорта.
-export function describeAuthError(err: any): string {
-  const res = err?.response;
-  if (!res) {
-    const code = err?.code ? ` (${err.code})` : "";
-    return `Нет связи с сервером${code}. Пароль тут ни при чём — проверь интернет, VPN или антивирус и попробуй ещё раз`;
-  }
-  const detail = typeof res.data?.detail === "string" ? res.data.detail : "";
-  const st: number = res.status ?? 0;
-  if (st === 401) return detail || "Неверное имя или пароль";
-  if (st === 403) return detail || "Аккаунт ещё не одобрен админом";
-  if (st === 429) return detail || "Слишком много попыток — подожди минуту";
-  if (st >= 500) return `Сервер ответил ошибкой ${st} — он перезапускается или перегружен, попробуй через минуту`;
-  return detail || `Ошибка ${st || ""}. Попробуй снова`.replace("  ", " ");
 }
 
 export default function Auth({ onLogin }: Props) {
   const theme = useTheme();
   const isNeo = theme === "neo";
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [pendingMessage, setPendingMessage] = useState("");
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      let res;
-      if (mode === "register") {
-        res = await authApi.register(username, password);
-        if (res.data.status === "pending") {
-          setError("");
-          setPendingMessage(res.data.message);
-          return;
-        }
-      } else {
-        res = await authApi.login(username, password);
-      }
-      const { access_token, user } = res.data;
-      if (rememberMe) {
-        localStorage.setItem("token", access_token);
-      } else {
-        sessionStorage.setItem("token", access_token);
-      }
-      onLogin(access_token, user);
-    } catch (err: any) {
-      setError(describeAuthError(err));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const {
+    mode, setMode, username, setUsername, password, setPassword, showPassword, setShowPassword,
+    rememberMe, setRememberMe, error, setError, loading, pendingMessage, setPendingMessage, handleSubmit,
+  } = useAuthLogic(onLogin);
 
   if (pendingMessage) {
     const neoCardExtraP: React.CSSProperties = isNeo ? {

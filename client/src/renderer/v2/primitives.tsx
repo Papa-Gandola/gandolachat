@@ -65,12 +65,12 @@ export function Nick({ t, name, user, size = 13, withLevel, withTitle, style }: 
   const color = nameColor(user as any) || t.text;
   const title = withTitle ? titleOf(user) : null;
   return (
-    <span style={{ display: "inline-flex", alignItems: "baseline", gap: 5, minWidth: 0, ...style }}>
-      <span style={{ color, fontWeight: 600, fontSize: size, fontFamily: t.ui, ...glowStyle(user), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+    <span style={{ display: "inline-flex", alignItems: "baseline", gap: 5, minWidth: 0, maxWidth: "100%", ...style }}>
+      <span style={{ color, fontWeight: 600, fontSize: size, fontFamily: t.ui, ...glowStyle(user), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{name}</span>
       <CompBadge user={user} size={size - 1} />
       <CompStar user={user} size={size - 1} />
       {withLevel && user?.comp_max_level != null && user.comp_max_level > 0 && (
-        <span style={{ fontSize: 9.5, fontFamily: t.monoFont, color: t.gas, fontWeight: 700, padding: "0 4px", border: `1px solid ${t.gas}55`, borderRadius: t.r.xs, lineHeight: "14px" }}>{user.comp_max_level}</span>
+        <span style={{ fontSize: 9.5, fontFamily: t.monoFont, color: t.gas, fontWeight: 700, padding: "0 4px", border: `1px solid ${t.gas}55`, borderRadius: t.r.xs, lineHeight: "14px", flexShrink: 0, display: "inline-block", boxSizing: "border-box", height: 16 }}>{user.comp_max_level}</span>
       )}
       {title && (
         <span style={{ fontSize: size - 3, color: t.textMuted, fontFamily: t.monoFont, fontStyle: t.mono ? "normal" : "italic", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

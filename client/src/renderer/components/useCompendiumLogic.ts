@@ -9,7 +9,7 @@ import { wsService } from "../services/ws";
 // полки чужих трофеев, обратный отсчёт ротации, живое обновление по
 // карточкам в чате и в полночь МСК.
 
-export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const BASE_URL = import.meta.env.VITE_API_URL || "https://2-26-117-77.sslip.io";
 export const BLOOD = "#ff6a5e";
 export const GOLD = "#ffd24a";
 export const MONTHS_RU = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
@@ -54,6 +54,16 @@ export function readIntroVolume(): number {
   } catch { return INTRO_VOLUME_DEFAULT; }
 }
 
+// Разовый показ заставки по просьбе из настроек («Посмотреть сейчас»)
+export const INTRO_ONCE_KEY = "gandolium.introOnce";
+export function consumeIntroOnce(): boolean {
+  try {
+    if (sessionStorage.getItem(INTRO_ONCE_KEY) !== "1") return false;
+    sessionStorage.removeItem(INTRO_ONCE_KEY);
+    return true;
+  } catch { return false; }
+}
+
 export function readIntroOffRaw(): string | null {
   try { return localStorage.getItem(INTRO_OFF_KEY); } catch { return null; }
 }
@@ -92,7 +102,14 @@ export function useCompendiumLogic() {
   const [resetLeft, setResetLeft] = useState(msToDailyReset());
   const [error, setError] = useState("");
   const [introOff, setIntroOffState] = useState(readIntroOff);
-  const [showIntro, setShowIntro] = useState(() => !readIntroOff());
+  // «Посмотреть сейчас» из настроек v2 (3.1.1): флаг на один показ, не
+  // трогая «отключить заставку»; если Гандолиум уже открыт — событие.
+  const [showIntro, setShowIntro] = useState(() => !readIntroOff() || consumeIntroOnce());
+  useEffect(() => {
+    const onPlay = () => { consumeIntroOnce(); setShowIntro(true); };
+    window.addEventListener("gandola-play-intro", onPlay);
+    return () => window.removeEventListener("gandola-play-intro", onPlay);
+  }, []);
   const [introVersion, setIntroVersion] = useState<string | null>(readIntroVersion);
   const introRef = useRef<HTMLVideoElement>(null);
   const introSrc = introVersion ? `${INTRO_URL}?v=${encodeURIComponent(introVersion)}` : INTRO_URL;

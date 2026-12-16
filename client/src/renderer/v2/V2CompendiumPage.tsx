@@ -128,14 +128,13 @@ function PrizeCard({ t, isAdmin, refreshTick, compact }: { t: V2Theme; isAdmin: 
       ) : p.drawn ? (
         <>
           <div style={{ fontSize: 22, fontWeight: 800, color: t.gold, fontFamily: t.monoFont, lineHeight: 1, textShadow: t.decor ? `0 0 12px ${t.gold}55` : "none", marginBottom: 6 }}>???</div>
-          {!compact && (p.hints.length > 0 || p.next_hint_day != null) && (
+          {(p.hints.length > 0 || p.next_hint_day != null) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {p.hints.map((h, i) => <div key={i} style={{ padding: "5px 8px", borderRadius: t.r.sm, background: t.bgPanel, border: `1px solid ${t.border}`, fontSize: 11.5, color: t.text, fontFamily: t.ui }}>💡 {h}</div>)}
               {p.next_hint_day != null && <div style={{ padding: "5px 8px", borderRadius: t.r.sm, background: t.bgPanel, opacity: 0.55, fontSize: 11, color: t.textMuted, fontFamily: t.monoFont, display: "flex", alignItems: "center", gap: 4 }}><Icon name="lock" size={10} style={{ verticalAlign: 0 }} />подсказка {p.next_hint_day}-го</div>}
               {p.hints_total === 0 && <div style={{ fontSize: 11, color: t.textMuted, fontFamily: t.monoFont }}>без подсказок — чистая интрига</div>}
             </div>
           )}
-          {compact && p.hints.length > 0 && <div style={{ fontSize: 11, color: t.textDim, fontFamily: t.ui }}>💡 {p.hints[p.hints.length - 1]}</div>}
         </>
       ) : (
         <div style={{ fontSize: 11.5, color: t.textMuted, fontFamily: t.ui }}>в этом сезоне ещё не разыгран{isAdmin ? " — жми «Разыграть», пока люди не начали копить" : ""}</div>
@@ -462,7 +461,7 @@ export default function V2CompendiumPage({ t, currentUser, onClose, onOpenProfil
                         <V2Avatar t={t} name={currentUser.username} url={currentUser.avatar_url} size={34} frame={currentUser.comp_frame ? "#c6ff3d" : null} />
                         <div style={{ minWidth: 0 }}>
                           <Nick t={t} name={currentUser.username} user={currentUser} size={13} withLevel withTitle />
-                          <div style={{ marginTop: 4, display: "inline-block", padding: "5px 10px", background: t.mine, color: t.mineInk, borderRadius: t.r.bubble, fontSize: 12, fontFamily: "var(--font-sans)", ...bubbleStyle(currentUser) }}>так выглядит твоё сообщение</div>
+                          <div style={{ marginTop: 10, display: "inline-block", padding: "5px 10px", background: t.mine, color: t.mineInk, borderRadius: t.r.bubble, fontSize: 12, fontFamily: "var(--font-sans)", ...bubbleStyle(currentUser) }}>так выглядит твоё сообщение</div>
                         </div>
                       </div>
                     </Card>
