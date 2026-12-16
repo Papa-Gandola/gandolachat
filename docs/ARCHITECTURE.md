@@ -1289,7 +1289,10 @@ axios, simple-peer 9 (WebRTC), electron-updater 6, qrcode. Версия в
 (Lagoon для темы «Discord», Neo с учётом своих цветов), примитивы —
 `v2/primitives.tsx`, CSS — `styles/v2.css` (шрифты Inter/JetBrains Mono
 из `@fontsource/*`, переопределение классических переменных под палитру
-Lagoon). Общая логика сайдбаров — `components/useSidebarData.ts`.
+Lagoon). Общая логика сайдбаров — `components/useSidebarData.ts`, логика переписки
+— `components/useChatLogic.ts` (с 2.3.24; `ChatArea` и `v2/V2ChatArea`
+рисуют одно состояние по-разному; служебные карточки v2 — `v2/cards.tsx`,
+панель участников — `v2/V2Members.tsx`).
 Источник макета — пакет дизайнера (`v2/README.md` в архиве).
 
 ### 8.1 Сборка и структура

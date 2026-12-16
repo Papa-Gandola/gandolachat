@@ -67,3 +67,14 @@ body.ui-v2.theme-discord {
 @media (prefers-reduced-motion: reduce) {
   .v2-blink { animation: none; }
 }
+
+/* Переписка v2: панель действий при наведении, подсветка строки, точки
+   «печатает» */
+.v2-msg { transition: background 0.1s; }
+.v2-msg:hover { background: var(--v2-hover, rgba(255, 255, 255, 0.035)); }
+.v2-msg .v2-actions { opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.v2-msg:hover .v2-actions, .v2-msg .v2-actions:focus-within { opacity: 1; pointer-events: auto; }
+.v2-bubble .msg-content, .v2-bubble .msg-content * { color: inherit; }
+@keyframes v2-typing { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
+.v2-typing-dot { display: inline-block; animation: v2-typing 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .v2-typing-dot { animation: none; } }
