@@ -1281,9 +1281,8 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
   useEffect(() => {
     if (ref.current) {
       ref.current.srcObject = entry.stream;
-      ref.current.volume = deafened ? 0 : Math.min(volume / 100, 1);
     }
-  }, [entry.stream, entry.rev, volume, deafened]);
+  }, [entry.stream, entry.rev]);
 
 
   // Voice activity detection
@@ -1328,14 +1327,19 @@ function RemoteVideo({ entry, chat, enlarged, deafened, peerMuted, peerVideoOff,
       onClick={onClick}
       onContextMenu={(e) => { e.preventDefault(); setShowVolume(!showVolume); }}
     >
-      <video ref={ref} autoPlay playsInline style={{
+      {/* Картинка — <video muted>, звук — отдельный <audio> (HiddenAudio):
+          с 3.1.1 в потоке собеседника видео-дорожка есть с самого начала
+          (пустая, без кадров), а <video> со звуком ждёт первый кадр и до него
+          не стартует вовсе — «меня не слышат, пока не включу камеру»
+          (хозяин 16.12). <audio> на видео-дорожку не смотрит. */}
+      <video ref={ref} autoPlay muted playsInline style={{
         ...(freePos ? { width: "100%", height: "100%", objectFit: peerScreenSharing || fillLarge ? ("contain" as const) : ("cover" as const), display: "block" } : (enlarged ? s.videoEnlarged : s.video)),
         // Don't use display:none when peer turns video off — Chromium stops
-        // decoding the whole element, audio included, and the call goes silent
-        // until the next visibility flip. The avatar overlay below already
+        // decoding the whole element. The avatar overlay below already
         // covers the (empty) video frame visually.
         display: "block",
       }} />
+      <HiddenAudio stream={entry.stream} deafened={!!deafened} volume={volume} />
       {isNeo && <NeoCorners />}
       {freeMode && <div style={s.resizeCorner} onMouseDown={(e) => { e.stopPropagation(); onStartDrag?.(e, "resize"); }} />}
       {(peerVideoOff && !peerScreenSharing || entry.stream.getVideoTracks().length === 0) && member && (
