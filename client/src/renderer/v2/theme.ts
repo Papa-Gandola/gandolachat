@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getNeoColors, getTheme, Theme, useTheme } from "../services/theme";
+import { getNeoColors, getTheme, subscribeTheme, Theme } from "../services/theme";
 
 // Токены нового интерфейса (макет v2/tokens.jsx из пакета дизайнера):
 // одна структура, две шкурки. Отличаются ТОЛЬКО цвета, радиусы, шрифт
@@ -102,8 +102,8 @@ export function v2Label(t: V2Theme, text: string): string {
 // Тема пересчитывается при смене темы и своих цветов Neo (saveNeoColors
 // дёргает слушателей темы — см. services/theme.ts).
 export function useV2Theme(): V2Theme {
-  const theme = useTheme();
   const [t, setT] = useState<V2Theme>(() => v2Theme(getTheme()));
-  useEffect(() => { setT(v2Theme(theme)); }, [theme]);
+  // Пересчёт и при смене темы, и при смене своих цветов Neo (тот же id темы)
+  useEffect(() => subscribeTheme(() => setT(v2Theme(getTheme()))), []);
   return t;
 }

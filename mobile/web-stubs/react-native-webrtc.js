@@ -54,18 +54,34 @@ export function RTCView(props) {
     ...(mirror ? { transform: "scaleX(-1)" } : null),
     ...flattenStyle(style),
   };
-  return React.createElement("video", {
-    ref,
-    autoPlay: true,
-    playsInline: true,
-    // Локальное превью глушится ЯВНЫМ пропом muted — раньше mute висел на
-    // mirror, и переключение на заднюю камеру (mirror=false) размьючивало
-    // собственный микрофон → эхо на всю комнату. Удалённые потоки должны
-    // играть звук, поэтому по умолчанию unmuted.
-    muted: muted !== undefined ? !!muted : !!mirror,
-    style: domStyle,
-    ...rest,
-  });
+  // Локальное превью глушится ЯВНЫМ пропом muted — раньше mute висел на
+  // mirror, и переключение на заднюю камеру (mirror=false) размьючивало
+  // собственный микрофон → эхо на всю комнату. Удалённые потоки должны
+  // играть звук.
+  const silent = muted !== undefined ? !!muted : !!mirror;
+  // Звук — ОТДЕЛЬНЫМ <audio>, картинка — <video muted>: у собеседника с
+  // десктопа 3.1.1 в потоке видео-дорожка есть с самого начала (пустая, без
+  // кадров), а <video> со звуком ждёт первый кадр и до него не стартует —
+  // «не слышно, пока не включит камеру» (16.12). <audio> на видео не смотрит.
+  const audioRef = React.useRef(null);
+  React.useEffect(() => {
+    if (audioRef.current && streamURL) {
+      try { audioRef.current.srcObject = streamURL; } catch (e) { /* unmounted */ }
+    }
+  }, [streamURL]);
+  return React.createElement(
+    "span",
+    { style: { display: "block", position: "relative", width: "100%", height: "100%", ...flattenStyle(style) } },
+    React.createElement("video", {
+      ref,
+      autoPlay: true,
+      playsInline: true,
+      muted: true,
+      style: { ...domStyle, width: "100%", height: "100%", display: "block" },
+      ...rest,
+    }),
+    silent ? null : React.createElement("audio", { ref: audioRef, autoPlay: true, style: { display: "none" } })
+  );
 }
 
 export default {

@@ -109,6 +109,15 @@ export function initTheme() {
   applyTheme(getTheme());
 }
 
+// Подписка на ЛЮБОЕ изменение темы, включая свои цвета Neo (3.1.2): v2
+// считает палитру из них в JS, а useTheme не перерисовывает, когда id темы
+// тот же — в новом интерфейсе смена цветов Neo не применялась.
+export function subscribeTheme(l: () => void): () => void {
+  const wrapped = () => l();
+  listeners.add(wrapped);
+  return () => { listeners.delete(wrapped); };
+}
+
 export function useTheme(): Theme {
   const [theme, setThemeState] = useState<Theme>(getTheme());
   useEffect(() => {

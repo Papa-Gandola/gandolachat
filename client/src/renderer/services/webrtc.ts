@@ -49,6 +49,41 @@ class WebRTCService {
   // чтобы по концу звонка (пустой call_active) выкинуть именно его хвосты.
   private pendingSignals: Map<string, { chatId: number; signal: any }[]> = new Map();
   private _videoSenders = new Map<number, RTCRtpSender>(); // userId -> video sender (for disable/enable)
+  // «Заглушка» вместо выключенной камеры: чёрный холст 16×16, 2 кадра/с.
+  // Пустая видео-линия (sender без дорожки) у собеседников на версиях до
+  // 3.1.2 глушила <video> целиком — звук ждал первый кадр, которого не
+  // было («не слышно, пока не включит камеру»). С живой, пусть и чёрной,
+  // дорожкой старый <video> играет, а аватарка у собеседника всё равно
+  // рисуется по статусу video_status. Трафик — единицы кбит/с.
+  private _dummy: { canvas: HTMLCanvasElement; stream: MediaStream; timer: ReturnType<typeof setInterval> } | null = null;
+
+  private _dummyVideoTrack(): MediaStreamTrack | null {
+    try {
+      if (!this._dummy || this._dummy.stream.getVideoTracks()[0]?.readyState !== "live") {
+        this._stopDummy();
+        const canvas = document.createElement("canvas");
+        canvas.width = 16; canvas.height = 16;
+        const ctx = canvas.getContext("2d");
+        const paint = () => { if (ctx) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 16, 16); } };
+        paint();
+        const stream = (canvas as any).captureStream(2) as MediaStream;
+        // Кадр снимается только при перерисовке холста — красим по таймеру
+        const timer = setInterval(paint, 500);
+        this._dummy = { canvas, stream, timer };
+      }
+      return this._dummy.stream.getVideoTracks()[0] ?? null;
+    } catch (err) {
+      console.error("[WebRTC] dummy video track failed", err);
+      return null;
+    }
+  }
+
+  private _stopDummy() {
+    if (!this._dummy) return;
+    clearInterval(this._dummy.timer);
+    this._dummy.stream.getTracks().forEach((t) => t.stop());
+    this._dummy = null;
+  }
   // Метаданные webcam-peer'ов: наша роль и «видели ли SDP той стороны».
   // Инициаторский peer, так и не получивший ансвера, — «висяк» прозвона
   // (оффер до собеседника не долетел: он был оффлайн/перезапустил
@@ -62,6 +97,7 @@ class WebRTCService {
 
   onStream: OnStreamCallback | null = null;
   onTrack: OnStreamCallback | null = null;
+  private remoteStreams = new Map<number, MediaStream>(); // userId → поток собеседника (webcam)
   onScreenStream: OnStreamCallback | null = null;
   onScreenEnded: OnPeerLeftCallback | null = null;
   onPeerLeft: OnPeerLeftCallback | null = null;
@@ -318,9 +354,29 @@ class WebRTCService {
     peer.on("stream", (s) => {
       const tracks = s.getTracks().map((t) => `${t.kind}:${t.readyState}:enabled=${t.enabled}`);
       console.log(`[WebRTC] ${purpose} stream RECEIVED from`, targetUserId, "tracks:", tracks);
+      if (purpose === "webcam") this.remoteStreams.set(targetUserId, s);
       if (purpose === "screen") this.onScreenStream?.(targetUserId, s);
       else this.onStream?.(targetUserId, s);
     });
+    // Дорожка-«сирота» (event.streams пуст): так шлёт камеру, включённую
+    // после начала звонка, десктоп до 3.1.1 — у его видео-линии нет msid.
+    // simple-peer такие пропускает; докладываем её в известный поток этого
+    // собеседника сами (как давно делает мобилка), иначе камеру со старой
+    // версии не видно. Свежие версии шлют с msid и сюда не попадают.
+    if (purpose === "webcam") {
+      const pcTrack = (peer as any)._pc as RTCPeerConnection | undefined;
+      pcTrack?.addEventListener("track", (ev: RTCTrackEvent) => {
+        if (ev.streams.length > 0 || ev.track.kind !== "video") return;
+        if (map.get(targetUserId) !== peer) return;
+        let s = this.remoteStreams.get(targetUserId);
+        if (!s) { s = new MediaStream(); this.remoteStreams.set(targetUserId, s); }
+        if (s.getTracks().some((t) => t.id === ev.track.id)) return;
+        s.getVideoTracks().forEach((t) => s!.removeTrack(t));
+        s.addTrack(ev.track);
+        console.log(`[WebRTC] orphan video track from`, targetUserId, "attached to stream");
+        this.onTrack?.(targetUserId, s);
+      });
+    }
 
     peer.on("track", (track, stream) => {
       console.log(`[WebRTC] ${purpose} track RECEIVED from`, targetUserId, track.kind, track.id.slice(0, 8), "readyState:", track.readyState);
@@ -414,7 +470,10 @@ class WebRTCService {
         // транссивер не попадал ни в один оффер и оставался несогласованным,
         // в enableVideo он берёт линию из оффера инициатора.
         try {
-          const transceiver = pc2.addTransceiver("video", { direction: "sendrecv", streams: [this.localStream] });
+          const dummy = this._dummyVideoTrack();
+          const transceiver = dummy
+            ? pc2.addTransceiver(dummy, { direction: "sendrecv", streams: [this.localStream] })
+            : pc2.addTransceiver("video", { direction: "sendrecv", streams: [this.localStream] });
           this._videoSenders.set(targetUserId, transceiver.sender);
         } catch {}
       }
@@ -508,7 +567,6 @@ class WebRTCService {
       this._createPeer(fromId, false, purpose);
     }
     if (purpose === "webcam") this._noteRemoteSdp(fromId, sig);
-
     try {
       map.get(fromId)?.signal(sig);
     } catch (err) {
@@ -596,6 +654,8 @@ class WebRTCService {
       this.localStream = null;
       this.localScreenStream?.getTracks().forEach((t) => t.stop());
       this.localScreenStream = null;
+      this._stopDummy();
+      this.remoteStreams.clear();
       this.currentChatId = null;
       this.onCallEnded?.();
       return;
@@ -639,6 +699,8 @@ class WebRTCService {
     this.localStream = null;
     this.localScreenStream?.getTracks().forEach((t) => t.stop());
     this.localScreenStream = null;
+    this._stopDummy();
+    this.remoteStreams.clear();
     this.currentChatId = null;
     this.pendingSignals.clear();
     this._videoSenders.clear();
@@ -671,8 +733,11 @@ class WebRTCService {
   // Keeps senders alive so enableVideo() can replaceTrack without renegotiation.
   disableVideo(): void {
     this.localStream?.getVideoTracks().forEach((t) => t.stop());
+    // Не null, а заглушка: у собеседника на версии до 3.1.2 <video> без
+    // кадров замолчал бы вместе со звуком
+    const dummy = this._dummyVideoTrack();
     this._videoSenders.forEach((sender) => {
-      (sender as any).replaceTrack(null).catch(() => {});
+      (sender as any).replaceTrack(dummy).catch(() => {});
     });
   }
 
