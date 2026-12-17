@@ -4,7 +4,9 @@ import { Text, View } from "react-native";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { useIsWide } from "../../components/useIsWide";
 import { ChatsStackParamList } from "../../navigation/types";
+import { useUi } from "../../services/ui";
 import { useTheme } from "../../theme";
+import { V2ChatsPane } from "../../v2/V2ChatsPane";
 import { ChatsListPane } from "./ChatsListPane";
 
 type Props = NativeStackScreenProps<ChatsStackParamList, "ChatsList">;
@@ -16,6 +18,7 @@ type Props = NativeStackScreenProps<ChatsStackParamList, "ChatsList">;
 export function ChatsListScreen({ navigation }: Props) {
   const theme = useTheme();
   const isWide = useIsWide();
+  const ui = useUi();
   if (isWide) {
     return (
       <ScreenContainer>
@@ -28,8 +31,10 @@ export function ChatsListScreen({ navigation }: Props) {
       </ScreenContainer>
     );
   }
+  // Список чатов: новый интерфейс или классика — по тумблеру
+  const Pane = ui === "v2" ? V2ChatsPane : ChatsListPane;
   return (
-    <ChatsListPane
+    <Pane
       onOpenChat={(screen, params) => navigation.navigate(screen, params)}
       onOpenSearch={() => navigation.navigate("Search")}
       onOpenNewChat={() => navigation.navigate("NewChat")}

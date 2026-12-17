@@ -88,6 +88,9 @@ export const ICON_PATHS = {
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   square: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
   "check-square": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  // Мобилка v2: таб «Я», «назад» в шапке
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  "arrow-left": '<path d="M19 12H5M12 19l-7-7 7-7"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;
