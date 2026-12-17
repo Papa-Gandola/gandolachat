@@ -15,6 +15,9 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
   const [isDebInstall, setIsDebInstall] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<Set<number>>(new Set());
   const [unread, setUnread] = useState<Map<number, number>>(new Map());
+  // Непрочитанные упоминания меня по чатам (`@ник`, `@все`, ответы мне):
+  // снимок с сервера + инкремент по WS, сброс по своему message_read
+  const [mentions, setMentions] = useState<Map<number, number>>(new Map());
   const [activeCalls, setActiveCalls] = useState<Set<number>>(new Set());
   // Чаты с живыми столами (GET /api/poker/active + рефетч по poker_table_*)
   const [pokerChats, setPokerChats] = useState<Map<number, "lobby" | "playing">>(new Map());
@@ -47,6 +50,17 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
       });
     };
     if (isAdmin) wsService.on("new_pending_user", onPending);
+    const loadMentions = () => chatApi.getMentionCounts().then((res) => {
+      const m = new Map<number, number>();
+      Object.entries(res.data).forEach(([k, v]) => {
+        const id = Number(k);
+        if (id === activeChatId && document.hasFocus()) return;
+        if (v > 0) m.set(id, v);
+      });
+      setMentions(m);
+    }).catch(() => {});
+    loadMentions();
+    wsService.on("_ws_open", loadMentions);
     chatApi.getUnreadCounts().then((res) => {
       const m = new Map<number, number>();
       Object.entries(res.data).forEach(([k, v]) => {
@@ -64,6 +78,9 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
       const notify = data.sender_id !== currentUser.id || data.reminder_fired;
       if (notify && (data.chat_id !== activeChatId || !document.hasFocus())) {
         setUnread((prev) => new Map(prev).set(data.chat_id, (prev.get(data.chat_id) || 0) + 1));
+        if (data.sender_id !== currentUser.id && Array.isArray(data.mentions) && data.mentions.includes(currentUser.id)) {
+          setMentions((prev) => new Map(prev).set(data.chat_id, (prev.get(data.chat_id) || 0) + 1));
+        }
       }
     };
 
@@ -109,6 +126,12 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
           n.set(m.chat_id, 0);
           return n;
         });
+        setMentions((prev) => {
+          if (!prev.get(m.chat_id)) return prev;
+          const n = new Map(prev);
+          n.delete(m.chat_id);
+          return n;
+        });
       }
     };
     wsService.on("message_read", onReadSync);
@@ -125,6 +148,7 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
       wsService.off("call_active", onCallActive);
       wsService.off("call_end", onCallEnd);
       wsService.off("_ws_open", refetchPoker);
+      wsService.off("_ws_open", loadMentions);
       wsService.off("poker_table_created", refetchPoker);
       wsService.off("poker_table_updated", refetchPoker);
       wsService.off("poker_table_removed", refetchPoker);
@@ -135,6 +159,12 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
   useEffect(() => {
     if (activeChatId != null && document.hasFocus()) {
       setUnread((prev) => {
+        if (!prev.has(activeChatId)) return prev;
+        const n = new Map(prev);
+        n.delete(activeChatId);
+        return n;
+      });
+      setMentions((prev) => {
         if (!prev.has(activeChatId)) return prev;
         const n = new Map(prev);
         n.delete(activeChatId);
@@ -242,7 +272,7 @@ export function useSidebarData({ currentUser, activeChatId }: { currentUser: Use
     isAdmin,
     pendingUsers, setPendingUsers,
     updateStatus, setUpdateStatus, updatePercent, showUpdateBanner, setShowUpdateBanner, isDebInstall,
-    onlineUsers, unread, setUnread, activeCalls, pokerChats,
+    onlineUsers, unread, setUnread, mentions, activeCalls, pokerChats,
   };
 }
 

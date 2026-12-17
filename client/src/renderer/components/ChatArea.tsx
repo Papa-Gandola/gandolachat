@@ -11,6 +11,7 @@ import { useTheme } from "../services/theme";
 import { VoicePlayer } from "./VoicePlayer";
 import { VideoPlayer } from "./VideoPlayer";
 import Icon, { Gas } from "./Icon";
+import MentionPopup from "./MentionPopup";
 import { Emoji, PreviewText } from "./Emoji";
 import { useChatLogic } from "./useChatLogic";
 
@@ -50,6 +51,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
   // Логика переписки — общий хук с v2/V2ChatArea (components/useChatLogic.ts),
   // вынесен один в один; здесь только разметка.
   const {
+    mentionsMe, mentionNames, mentionQuery, mentionItems, mentionIndex, setMentionIndex, updateMention, insertMention, handleMentionKey,
     messages,
     setMessages,
     pendingMsgs,
@@ -467,7 +469,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                 <div
                   key={msg.id}
                   data-msg-id={msg.id}
-                  className={`msg-row-hover ${highlightMsgId === msg.id ? "msg-highlight" : ""}`}
+                  className={`msg-row-hover ${highlightMsgId === msg.id ? "msg-highlight" : ""} ${mentionsMe(msg) ? "msg-mentions-me" : ""}`}
                   style={{
                     ...s.msgRow,
                     marginTop: isGrouped ? 2 : 16,
@@ -658,7 +660,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                               isMine={isMine}
                             />;
                           }
-                          return <p className="msg-content" style={{ ...s.msgText, ...(isNeo && isMine ? { color: "#0a0a0a" } : {}), ...(!isNeo && isMine ? { color: "#fff" } : {}) }}><FormattedText text={msg.content} /></p>;
+                          return <p className="msg-content" style={{ ...s.msgText, ...(isNeo && isMine ? { color: "#0a0a0a" } : {}), ...(!isNeo && isMine ? { color: "#fff" } : {}) }}><FormattedText text={msg.content} mentionNames={mentionNames} /></p>;
                         })()}
                       </>
                     )}
@@ -1117,7 +1119,8 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
         }
         return null;
       })()}
-      <form onSubmit={sendMessage} style={{ ...s.inputBar, ...(chat.is_group && chat.allow_all_write === false && chat.created_by !== currentUser.id ? { display: "none" } : {}) }}>
+      <form onSubmit={sendMessage} style={{ ...s.inputBar, position: "relative", ...(chat.is_group && chat.allow_all_write === false && chat.created_by !== currentUser.id ? { display: "none" } : {}) }}>
+        {mentionQuery != null && <MentionPopup items={mentionItems} index={mentionIndex} onPick={insertMention} onHover={setMentionIndex} isNeo={isNeo} />}
         <button type="button" style={s.attachBtn} onClick={() => fileRef.current?.click()} title="Прикрепить файл"><Icon name="clip" size={18} /></button>
         {!chat.is_notes && (
           <button type="button" style={s.attachBtn} onClick={() => setShowPollModal(true)} title="Опрос"><Icon name="poll" size={18} /></button>
@@ -1146,10 +1149,12 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
             const div = e.currentTarget;
             setText(div.innerText.trim());
             handleTyping();
+            updateMention();
             div.style.height = "auto";
             div.style.height = Math.min(div.scrollHeight, 160) + "px";
           }}
           onKeyDown={(e) => {
+            if (handleMentionKey(e)) return;
             if (e.key === "Enter" && !e.ctrlKey && !e.shiftKey) {
               e.preventDefault();
               if (pendingAttachments.length > 0) { sendAttachmentPack(); return; }

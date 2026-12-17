@@ -74,6 +74,8 @@ class MessageOut(BaseModel):
     reactions: list[dict] = []
     created_at: datetime
     media_group_id: str | None = None
+    # Кого упомянули (user_id): `@ник`, `@все`, ответ на сообщение
+    mentions: list[int] = []
 
     model_config = {"from_attributes": True}
 

@@ -154,6 +154,28 @@ export function ChatScreen({ navigation, route }: Props) {
   const { messages, loading, error, loadMore, hasMore } = useMessages(chatId);
   const scrollRef = useRef<ScrollView | null>(null);
   const [draft, setDraft] = useState("");
+  // Участники чата — для подсветки `@ник` и подсказки при наборе «@»
+  const [members, setMembers] = useState<{ id: number; username: string }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    chatApi.list().then((r) => {
+      if (cancelled) return;
+      const c = r.data.find((x) => String(x.id) === String(chatId));
+      if (c) setMembers(c.members.map((m) => ({ id: m.id, username: m.username })));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [chatId]);
+  const mentionNames = members.map((m) => m.username);
+  const mentionQuery = (() => { const m = /(^|[\s(])@([^\s@]{0,30})$/u.exec(draft); return m ? m[2] : null; })();
+  const mentionItems = mentionQuery == null ? [] : (() => {
+    const q = mentionQuery.toLowerCase();
+    const people = members.filter((m) => m.id !== user?.id && (!q || m.username.toLowerCase().includes(q))).slice(0, 6).map((m) => m.username);
+    const all = groupLike && (!q || "все".startsWith(q) || "all".startsWith(q)) ? ["все"] : [];
+    return [...people, ...all];
+  })();
+  const insertMention = (name: string) => {
+    setDraft((d) => d.replace(/(^|[\s(])@([^\s@]{0,30})$/u, (_m, pre) => `${pre}@${name} `));
+  };
   const [attachOpen, setAttachOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reactionFor, setReactionFor] = useState<number | null>(null);
@@ -1027,6 +1049,8 @@ export function ChatScreen({ navigation, route }: Props) {
               <Bubble
                 mine={mine}
                 senderName={showSender ? m.sender_username : undefined}
+                mentionNames={mentionNames}
+                highlight={!mine && Array.isArray(m.mentions) && user != null && m.mentions.includes(user.id)}
                 text={text}
                 imageUri={img}
                 media={
@@ -1238,6 +1262,16 @@ export function ChatScreen({ navigation, route }: Props) {
             </Pressable>
           </View>
         ) : null}
+        {mentionItems.length > 0 ? (
+          <View accessibilityLabel="Упомянуть" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.bgElev }}>
+            {mentionItems.map((n) => (
+              <Pressable key={n} onPress={() => insertMention(n)} accessibilityLabel={`Упомянуть ${n}`}
+                         style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInput, borderWidth: 1, borderColor: theme.colors.border }}>
+                <Text style={{ color: theme.colors.ink, fontFamily: theme.fonts.body, fontSize: 13 }}><Text style={{ color: theme.colors.accent, fontWeight: "700" }}>@</Text>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View
           style={{
             flexDirection: "row",
@@ -1343,6 +1377,7 @@ export function ChatScreen({ navigation, route }: Props) {
           ) : draft.trim() ? (
             <Pressable
               onPress={send}
+              accessibilityLabel="Отправить"
               style={{
                 width: 40,
                 height: 40,

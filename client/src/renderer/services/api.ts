@@ -68,6 +68,8 @@ export interface MessageOut {
   reply_to_id?: number | null;
   reply_to_username?: string | null;
   reply_to_content?: string | null;
+  // Кого упомянули (`@ник`, `@все`, ответ на сообщение) — user_id, считает сервер
+  mentions?: number[];
   created_at: string;
   media_group_id?: string | null;
 }
@@ -471,6 +473,8 @@ export const chatApi = {
   },
   getReadStatus: (chatId: number) => api.get<Array<{ user_id: number; last_read_message_id: number }>>(`/api/chats/${chatId}/read-status`),
   getUnreadCounts: () => api.get<Record<string, number>>("/api/chats/unread/counts"),
+  // {chat_id: непрочитанные упоминания меня} — чип «@ мне» и бейджи
+  getMentionCounts: () => api.get<Record<string, number>>("/api/chats/mentions/counts"),
   getOnlineUsers: () => api.get<{ online_user_ids: number[] }>("/api/chats/online/users"),
   uploadGroupAvatar: (chatId: number, file: File) => {
     const form = new FormData();

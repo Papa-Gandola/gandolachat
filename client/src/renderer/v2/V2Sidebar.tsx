@@ -16,7 +16,7 @@ import { Btn, Chip, Kbd, Nick, Pill, Scanlines, SectionLabel, V2Avatar } from ".
 
 const DECEMBER = new Date().getMonth() === 11;
 
-type Filter = "all" | "unread" | "groups" | "dm";
+type Filter = "all" | "unread" | "mentions" | "groups" | "dm";
 
 interface Props {
   t: V2Theme;
@@ -60,7 +60,7 @@ export default function V2Sidebar({ t, chats, currentUser, activeChatId, onSelec
   const {
     isAdmin, pendingUsers, setPendingUsers,
     updateStatus, setUpdateStatus, updatePercent, showUpdateBanner, setShowUpdateBanner, isDebInstall,
-    onlineUsers, unread, setUnread, activeCalls, pokerChats,
+    onlineUsers, unread, setUnread, mentions, activeCalls, pokerChats,
   } = useSidebarData({ currentUser, activeChatId });
 
   useEffect(() => {
@@ -142,12 +142,14 @@ export default function V2Sidebar({ t, chats, currentUser, activeChatId, onSelec
   const q = search.trim().toLowerCase();
   const visible = (chat: ChatOut) => {
     if (filter === "unread" && !(unread.get(chat.id) || 0)) return false;
+    if (filter === "mentions" && !(mentions.get(chat.id) || 0)) return false;
     if (q && !chatDisplayName(chat, currentUser.id).toLowerCase().includes(q)) return false;
     return true;
   };
   const groups = [...chats].filter((c) => c.is_group && visible(c)).sort(sortByLastMessage);
   const dms = [...chats].filter((c) => !c.is_group && !c.is_notes && visible(c)).sort(sortByLastMessage);
   const unreadCount = Array.from(unread.values()).filter((n) => n > 0).length;
+  const mentionTotal = Array.from(mentions.values()).reduce((a, b) => a + b, 0);
 
   const input: React.CSSProperties = {
     width: "100%", background: t.bgInput, border: `1px solid ${t.border}`, borderRadius: t.r.md,
@@ -202,6 +204,7 @@ export default function V2Sidebar({ t, chats, currentUser, activeChatId, onSelec
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1 }}>
             <span style={{ color: n ? t.textDim : t.textMuted, fontSize: 11.5, fontFamily: t.ui, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minHeight: 15 }}>{preview}</span>
+            {(mentions.get(chat.id) || 0) > 0 && <Pill t={t} color={t.accent} ink={t.accentInk} title="Тебя упомянули">@</Pill>}
             {n > 0 && <Pill t={t}>{n > 99 ? "99+" : n}</Pill>}
           </div>
         </div>
@@ -233,6 +236,7 @@ export default function V2Sidebar({ t, chats, currentUser, activeChatId, onSelec
         <div style={{ display: "flex", gap: 5, marginTop: 8, flexWrap: "wrap" }}>
           <Chip t={t} active={filter === "all"} onClick={() => setFilter("all")}>Все</Chip>
           <Chip t={t} active={filter === "unread"} count={unreadCount} onClick={() => setFilter("unread")}>Непрочит.</Chip>
+          <Chip t={t} active={filter === "mentions"} count={mentionTotal} onClick={() => setFilter("mentions")}>@ мне</Chip>
           <Chip t={t} active={filter === "groups"} onClick={() => setFilter("groups")}>Группы</Chip>
           <Chip t={t} active={filter === "dm"} onClick={() => setFilter("dm")}>ЛС</Chip>
         </div>

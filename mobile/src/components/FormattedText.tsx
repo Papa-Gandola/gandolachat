@@ -57,8 +57,31 @@ function parse(text: string): Node[] {
 
 const URL_RE = /(https?:\/\/[^\s<>]+)/gi;
 
+// Упоминания `@ник` (имена участников + «все») — акцентом, как на десктопе.
+// Ники бывают с пробелами, длинные раньше коротких (см. app/mentions.py).
+const MENTION_ALL = ["все", "всем", "all", "everyone", "here"];
+function mentionRe(names: string[] | undefined): RegExp | null {
+  if (!names || names.length === 0) return null;
+  const esc = [...names, ...MENTION_ALL].filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(^|[^\\w@])(@(?:${esc.join("|")}))(?![\\w])`, "giu");
+}
+function splitMentions(text: string, names: string[] | undefined, color: string, keyBase: string): ReactNode[] {
+  const re = mentionRe(names);
+  if (!re) return [text];
+  const out: ReactNode[] = [];
+  let last = 0; let n = 0; let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const start = m.index + m[1].length;
+    if (start > last) out.push(text.slice(last, start));
+    out.push(<Text key={`${keyBase}-m${n++}`} style={{ color, fontWeight: "700" }}>{m[2]}</Text>);
+    last = start + m[2].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 // Split a plain string into text + tappable link fragments.
-function renderText(text: string, keyBase: string, linkColor: string): ReactNode[] {
+function renderText(text: string, keyBase: string, linkColor: string, mentions?: string[]): ReactNode[] {
   const out: ReactNode[] = [];
   if (typeof text !== "string") return out;
   let lastIdx = 0;
@@ -70,7 +93,7 @@ function renderText(text: string, keyBase: string, linkColor: string): ReactNode
     const trailing = url.match(/[.,!?;:)\]}]+$/);
     if (trailing) url = url.slice(0, url.length - trailing[0].length);
     if (match.index > lastIdx) {
-      out.push(<Text key={`${keyBase}-t${counter++}`}>{text.slice(lastIdx, match.index)}</Text>);
+      out.push(<Text key={`${keyBase}-t${counter++}`}>{splitMentions(text.slice(lastIdx, match.index), mentions, linkColor, `${keyBase}-t${counter}`)}</Text>);
     }
     const href = url;
     out.push(
@@ -85,7 +108,7 @@ function renderText(text: string, keyBase: string, linkColor: string): ReactNode
     lastIdx = match.index + url.length;
   }
   if (lastIdx < text.length) {
-    out.push(<Text key={`${keyBase}-t${counter++}`}>{text.slice(lastIdx)}</Text>);
+    out.push(<Text key={`${keyBase}-t${counter++}`}>{splitMentions(text.slice(lastIdx), mentions, linkColor, `${keyBase}-t${counter}`)}</Text>);
   }
   return out;
 }
@@ -96,11 +119,12 @@ function renderNodes(
   key = 0,
   noBold = false,
   staticSpoiler = false,
+  mentions?: string[],
 ): ReactNode[] {
   return nodes.map((node, idx) => {
     const k = `${key}-${idx}`;
-    if (node.type === "text") return renderText(node.content as string, k, linkColor);
-    const inner = renderNodes(node.content as Node[], linkColor, idx, noBold, staticSpoiler);
+    if (node.type === "text") return renderText(node.content as string, k, linkColor, mentions);
+    const inner = renderNodes(node.content as Node[], linkColor, idx, noBold, staticSpoiler, mentions);
     // Nested <Text> inherits + merges parent text styles in RN, so wrapping is enough.
     if (node.type === "bolditalic")
       return (
@@ -170,15 +194,17 @@ interface Props {
   // Compact mode for sidebar/reply previews: suppress bold, freeze spoilers.
   noBold?: boolean;
   staticSpoiler?: boolean;
+  // Ники участников чата — для подсветки `@ник`
+  mentionNames?: string[];
 }
 
-export function FormattedText({ text, style, numberOfLines, noBold = false, staticSpoiler = false }: Props) {
+export function FormattedText({ text, style, numberOfLines, noBold = false, staticSpoiler = false, mentionNames }: Props) {
   const theme = useTheme();
   const linkColor = theme.colors.accent as string;
   const nodes = parse(text);
   return (
     <Text style={style} numberOfLines={numberOfLines}>
-      {renderNodes(nodes, linkColor, 0, noBold, staticSpoiler)}
+      {renderNodes(nodes, linkColor, 0, noBold, staticSpoiler, mentionNames)}
     </Text>
   );
 }

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import String, Boolean, ForeignKey, DateTime, Text, Integer, BigInteger, Table, Column, UniqueConstraint, Index, text, JSON
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -100,6 +101,9 @@ class Message(Base):
     reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    # Кого упомянули (`@ник`, `@все`, ответ на сообщение) — список user_id,
+    # считает сервер (app/mentions.py, миграция 0019). Пусто/NULL = никого.
+    mention_ids: Mapped[list[int] | None] = mapped_column(JSONB, nullable=True)
     # When user attaches up to 10 files in one go, every resulting Message gets the
     # same media_group_id so the client can render them together as a mosaic.
     media_group_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
@@ -109,6 +113,9 @@ class Message(Base):
     sender: Mapped["User"] = relationship(back_populates="messages")
     reactions: Mapped[list["Reaction"]] = relationship(back_populates="message", cascade="all, delete-orphan")
 
+    @property
+    def mentions(self) -> list[int]:
+        return list(self.mention_ids or [])
 
 class Reaction(Base):
     __tablename__ = "reactions"

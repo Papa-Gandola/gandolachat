@@ -4,6 +4,7 @@ import { wsService } from "../services/ws";
 import { useChatLogic } from "../components/useChatLogic";
 import { PollComposeModal, ReminderModal, ReadBar, ReadStatus } from "../components/ChatArea";
 import EmojiPicker from "../components/EmojiPicker";
+import MentionPopup from "../components/MentionPopup";
 import FormattedText from "../components/FormattedText";
 import { bubbleStyle } from "../components/cosmetics";
 import { filePreview, markerPreview } from "../services/markers";
@@ -48,6 +49,7 @@ export default function V2ChatArea(props: Props) {
   const { t, chat, currentUser, onStartCall, activeCallUsers, onJoinCall, onTakeOverCall, inCallHere, allChats = [], onOpenProfile, onOpenChatInfo, onOpenPoker, pokerTables, compact = false, pendingOpenSearch, pendingAddMember, onPendingHandled, membersOpen, onToggleMembers } = props;
   const L = useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddMember, onPendingHandled });
   const {
+    mentionsMe, mentionNames, mentionQuery, mentionItems, mentionIndex, setMentionIndex, updateMention, insertMention, handleMentionKey,
     text, setText, loading, searchQuery, setSearchQuery, searchResults, setSearchResults, editingMsg, setEditingMsg,
     replyTo, setReplyTo, contextMenu, setContextMenu, showSearch, setShowSearch, dragOver, setDragOver, dragCounterRef,
     showEmoji, setShowEmoji, showReminderModal, setShowReminderModal, showPollModal, setShowPollModal, polls, setPolls,
@@ -157,7 +159,7 @@ export default function V2ChatArea(props: Props) {
       <div
         key={msg.id}
         data-msg-id={msg.id}
-        className={`v2-msg ${highlightMsgId === msg.id ? "msg-highlight" : ""}`}
+        className={`v2-msg ${highlightMsgId === msg.id ? "msg-highlight" : ""} ${mentionsMe(msg) ? "msg-mentions-me" : ""}`}
         style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", padding: `${first ? 8 : 1}px ${padX}px 1px`, position: "relative" }}
         onDoubleClick={(e) => {
           if (editingMsg?.id === msg.id) return;
@@ -235,7 +237,7 @@ export default function V2ChatArea(props: Props) {
                 </div>
               </div>
             ) : (
-              msg.content && <p className="msg-content" style={{ margin: 0, color: "inherit", wordBreak: "break-word", whiteSpace: "pre-wrap" }}><FormattedText text={msg.content} /></p>
+              msg.content && <p className="msg-content" style={{ margin: 0, color: "inherit", wordBreak: "break-word", whiteSpace: "pre-wrap" }}><FormattedText text={msg.content} mentionNames={mentionNames} /></p>
             )}
             {msg.file_url && (
               isImage(msg.file_url) ? (
@@ -547,7 +549,8 @@ export default function V2ChatArea(props: Props) {
         {isLockedChannel ? (
           <div style={{ padding: "10px 12px", borderRadius: t.r.md, background: t.bgPanel, border: `1px solid ${t.border}`, color: t.textMuted, fontSize: 12.5, textAlign: "center", ...ui }}><Icon name="lock" size={13} style={{ marginRight: 6, verticalAlign: 0 }} />Это канал — писать может только создатель</div>
         ) : (
-          <form onSubmit={sendMessage} style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+          <form onSubmit={sendMessage} style={{ display: "flex", alignItems: "flex-end", gap: 8, position: "relative" }}>
+            {mentionQuery != null && <MentionPopup items={mentionItems} index={mentionIndex} onPick={insertMention} onHover={setMentionIndex} isNeo={t.mono} />}
             <input type="file" multiple ref={fileRef} style={{ display: "none" }} onChange={handleFileInput} />
             <Btn t={t} kind="soft" icon="plus" title="Вложение · файл до 10 МБ, видео до 50 МБ" onClick={() => fileRef.current?.click()} />
             <div style={{ flex: 1, minWidth: 0, background: t.bgInput, border: `1px solid ${t.borderStrong}`, borderRadius: t.r.lg, overflow: "hidden", opacity: pendingAttachments.length > 0 ? 0.5 : 1 }}>
@@ -571,8 +574,9 @@ export default function V2ChatArea(props: Props) {
                   className="chat-input"
                   data-placeholder={`Написать ${chat.is_group ? "в группе" : chat.is_notes ? "заметку" : title}…`}
                   style={{ flex: 1, minWidth: 0, padding: "8px 12px 9px", fontSize: 13.5, color: t.text, fontFamily: "var(--font-sans)", lineHeight: 1.45, minHeight: 20, maxHeight: 160, overflowY: "auto", outline: "none", whiteSpace: "pre-wrap", wordBreak: "break-word", cursor: pendingAttachments.length > 0 ? "not-allowed" : "text", pointerEvents: pendingAttachments.length > 0 ? "none" : undefined }}
-                  onInput={(e) => { const d = e.currentTarget; setText(d.innerText.trim()); handleTyping(); d.style.height = "auto"; d.style.height = Math.min(d.scrollHeight, 160) + "px"; }}
+                  onInput={(e) => { const d = e.currentTarget; setText(d.innerText.trim()); handleTyping(); updateMention(); d.style.height = "auto"; d.style.height = Math.min(d.scrollHeight, 160) + "px"; }}
                   onKeyDown={(e) => {
+                    if (handleMentionKey(e)) return;
                     if (e.key === "Enter" && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (pendingAttachments.length > 0) { sendAttachmentPack(); return; } sendMessage(e as any); }
                     else if (e.key === "Enter" && (e.ctrlKey || e.shiftKey)) { e.preventDefault(); resetInlineFormat(); document.execCommand("insertText", false, "\n"); }
                     else if (e.key === "Escape" && replyTo) { e.stopPropagation(); setReplyTo(null); }
