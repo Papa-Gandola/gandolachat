@@ -26,7 +26,7 @@ import { SwipeableMessage } from "../../components/SwipeableMessage";
 import { VideoMessage } from "../../components/VideoMessage";
 import { VoiceMessage, unloadAllVoicePlayers } from "../../components/VoiceMessage";
 import { ChatsStackParamList } from "../../navigation/types";
-import { apiErrorMessage, chatApi, ChatOut, MessageOut, notesApi, userApi , pollsApi, pinsApi, PollOut, PinOut } from "../../services/api";
+import { apiErrorMessage, chatApi, ChatOut, MessageOut, notesApi, userApi , pollsApi, pinsApi, PollOut, PinOut, UserOut } from "../../services/api";
 import { cancelLocalReminder, scheduleLocalReminder } from "../../services/reminders";
 import { API_URL } from "../../services/config";
 import { useAuth } from "../../services/AuthContext";
@@ -42,7 +42,12 @@ import {
   setRecordingMode,
 } from "../../services/voiceRecorder";
 import { wsService } from "../../services/ws";
+import { useUi } from "../../services/ui";
 import { useTheme } from "../../theme";
+import { V2Bubble } from "../../v2/chat/V2Bubble";
+import { V2AttachChips, V2ComposeContext, V2Composer, V2LiveBar, V2MentionChips, V2Notice, V2PinBar } from "../../v2/chat/V2ChatBars";
+import { V2ChatHeader } from "../../v2/chat/V2ChatHeader";
+import { useV2Theme } from "../../v2/theme";
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp|heic)$/i;
 const AUDIO_EXT = /\.(m4a|mp3|aac|wav|ogg|opus|caf)$/i;
@@ -84,6 +89,9 @@ type Props = NativeStackScreenProps<ChatsStackParamList, "Chat">;
 
 export function ChatScreen({ navigation, route }: Props) {
   const theme = useTheme();
+  // Новый интерфейс: та же логика, другая разметка шапки, ленты и композера
+  const v2 = useUi() === "v2";
+  const t2 = useV2Theme();
   const { user } = useAuth();
   const call = useCall();
   const { chatId, name, userId, avatarUrl, allowAllWrite, createdBy, isNotes } = route.params;
@@ -155,13 +163,14 @@ export function ChatScreen({ navigation, route }: Props) {
   const scrollRef = useRef<ScrollView | null>(null);
   const [draft, setDraft] = useState("");
   // Участники чата — для подсветки `@ник` и подсказки при наборе «@»
-  const [members, setMembers] = useState<{ id: number; username: string }[]>([]);
+  // Участники с косметикой — ник в ленте v2, подсказка «@», шапка группы
+  const [members, setMembers] = useState<UserOut[]>([]);
   useEffect(() => {
     let cancelled = false;
     chatApi.list().then((r) => {
       if (cancelled) return;
       const c = r.data.find((x) => String(x.id) === String(chatId));
-      if (c) setMembers(c.members.map((m) => ({ id: m.id, username: m.username })));
+      if (c) setMembers(c.members);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [chatId]);
@@ -739,8 +748,56 @@ export function ChatScreen({ navigation, route }: Props) {
     await doUploadPack(files);
   };
 
+  const callColor = callParticipants.length > 0 || inThisCall ? theme.colors.online : userId == null ? theme.colors.inkMuted : theme.colors.ink;
+  const onCallPress = () => {
+    // Живой созвон → мгновенно подключаемся (или разворачиваем свой);
+    // созвона нет → обычный дозвон (только ЛС).
+    if (inThisCall) call.expand();
+    else if (callParticipants.length > 0) call.joinOngoing(Number(chatId), name);
+    else if (userId != null) call.startCall(Number(chatId), name, [userId]);
+  };
+  const v2Sub = someoneTyping
+    ? "печатает…"
+    : isNotes
+      ? "личные заметки и напоминания"
+      : isGroup
+        ? `${members.length || "…"} участников${callParticipants.length ? ` · ${callParticipants.length} в созвоне` : ""}`
+        : userId != null
+          ? peerOnline ? "в сети" : `был(а) ${formatLastSeen(peerLastSeen)}`
+          : null;
+
+  const showPins = () => {
+    const top = pins[0];
+    if (Platform.OS === "web") window.alert(`📌 ${top.sender_username}: ${top.content ?? top.file_name ?? ""}`);
+    else Alert.alert(`📌 Закреплено (${pins.length})`,
+      pins.map((pn) => `• ${pn.sender_username}: ${pinPreview(pn).slice(0, 80)}`).join("\n"),
+      pins.length === 1
+        ? [{ text: "Открепить", onPress: () => togglePin(pins[0].message_id), style: "destructive" }, { text: "Ок" }]
+        : [{ text: "Ок" }]);
+  };
+
   return (
     <ScreenContainer>
+      {v2 ? (
+        <V2ChatHeader
+          t={t2}
+          name={name}
+          avatarUrl={avatarUrl}
+          kind={isNotes ? "notes" : isGroup ? "group" : "user"}
+          online={!isNotes && !isGroup && peerOnline}
+          sub={v2Sub}
+          subColor={someoneTyping ? t2.accent : !isGroup && !isNotes && peerOnline ? t2.success : undefined}
+          onBack={() => navigation.goBack()}
+          onOpenInfo={isNotes ? undefined : () => { if (isGroup) navigation.navigate("ChatInfo", { chatId }); else if (userId != null) navigation.navigate("OtherProfile", { userId }); }}
+          onSearch={() => navigation.navigate("MessageSearch", { chatId, chatName: name })}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onPoker={isNotes ? undefined : () => navigation.navigate("Poker", { chatId, chatName: name })}
+          callColor={callColor}
+          callDisabled={isNotes || (userId == null && callParticipants.length === 0 && !inThisCall)}
+          onCall={onCallPress}
+        />
+      ) : (
       <View
         style={{
           flexDirection: "row",
@@ -828,20 +885,17 @@ export function ChatScreen({ navigation, route }: Props) {
             else if (userId != null) call.startCall(Number(chatId), name, [userId]);
           }}
         >
-          <PhoneIcon
-            color={
-              callParticipants.length > 0 || inThisCall
-                ? theme.colors.online
-                : userId == null
-                  ? theme.colors.inkMuted
-                  : theme.colors.ink
-            }
-          />
+          <PhoneIcon color={callColor} />
         </IconBtn>
       </View>
+      )}
 
       {/* Плашка идущего созвона: имена участников, тап — войти/вернуться */}
-      {callParticipants.length > 0 && (
+      {callParticipants.length > 0 && v2 && (
+        <V2LiveBar t={t2} names={callNamesLine} count={callParticipants.length} inThisCall={inThisCall}
+          onPress={() => (inThisCall ? call.expand() : call.joinOngoing(Number(chatId), name))} />
+      )}
+      {callParticipants.length > 0 && !v2 && (
         <Pressable
           onPress={() => (inThisCall ? call.expand() : call.joinOngoing(Number(chatId), name))}
           style={{
@@ -868,17 +922,12 @@ export function ChatScreen({ navigation, route }: Props) {
         </Pressable>
       )}
 
-      {pins.length > 0 ? (
+      {pins.length > 0 && v2 ? (
+        <V2PinBar t={t2} count={pins.length} author={pins[0].sender_username} preview={pinPreview(pins[0])} onPress={showPins} />
+      ) : null}
+      {pins.length > 0 && !v2 ? (
         <Pressable
-          onPress={() => {
-            const t = pins[0];
-            if (Platform.OS === "web") window.alert(`📌 ${t.sender_username}: ${t.content ?? t.file_name ?? ""}`);
-            else Alert.alert(`📌 Закреплено (${pins.length})`,
-              pins.map((pn) => `• ${pn.sender_username}: ${pinPreview(pn).slice(0, 80)}`).join("\n"),
-              pins.length === 1
-                ? [{ text: "Открепить", onPress: () => togglePin(pins[0].message_id), style: "destructive" }, { text: "Ок" }]
-                : [{ text: "Ок" }]);
-          }}
+          onPress={showPins}
           style={{
             flexDirection: "row", alignItems: "center", gap: 7,
             paddingHorizontal: 12, paddingVertical: 6,
@@ -950,6 +999,13 @@ export function ChatScreen({ navigation, route }: Props) {
         {messages.map((m, i) => {
           const mine = m.sender_id === user?.id;
           const showSender = isGroup && !mine && (i === 0 || messages[i - 1].sender_id !== m.sender_id);
+          // v2: первое в серии автора — другой автор, пауза > 5 мин или
+          // перед ним карточка (аватар и ник только у первого)
+          const prev = i > 0 ? messages[i - 1] : null;
+          const first = !prev || prev.sender_id !== m.sender_id
+            || new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() > 5 * 60 * 1000
+            || !!(prev.content && /^\/(quest_card|poll|poker_table|call_record|reminder|dota_call)/.test(prev.content));
+          const senderMember = members.find((mm) => mm.id === m.sender_id);
           const pokerMatch = m.content?.match(/^\/poker_table (\d+)$/);
           if (pokerMatch) {
             return (
@@ -1046,6 +1102,47 @@ export function ChatScreen({ navigation, route }: Props) {
                   : undefined
               }
             >
+{v2 ? (
+              <V2Bubble
+                t={t2}
+                mine={mine}
+                first={first}
+                senderName={m.sender_username}
+                senderAvatar={m.sender_avatar}
+                senderUser={senderMember}
+                onPressSender={!mine && !isNotes ? () => navigation.navigate("OtherProfile", { userId: m.sender_id }) : undefined}
+                mentionNames={mentionNames}
+                highlight={!mine && Array.isArray(m.mentions) && user != null && m.mentions.includes(user.id)}
+                text={text}
+                imageUri={img}
+                media={
+                  audio ? <VoiceMessage uri={audio} mine={mine} />
+                    : video ? (
+                      <VideoMessage
+                        name={m.file_name}
+                        mine={mine}
+                        onOpen={() => navigation.navigate("MediaViewer", { url: video, video: true })}
+                      />
+                    ) : undefined
+                }
+                onPressImage={() => img && navigation.navigate("MediaViewer", { url: img })}
+                ts={formatTs(m.created_at)}
+                edited={m.is_edited}
+                reply={
+                  m.reply_to_id && m.reply_to_username
+                    ? { author: m.reply_to_username, text: m.reply_to_content ?? "…" }
+                    : null
+                }
+                status={mine ? (peerLastRead >= m.id ? "read" : "delivered") : undefined}
+              >
+                <ReactionChips
+                  reactions={m.reactions ?? []}
+                  myId={user?.id}
+                  onToggle={(emoji) => toggleReaction(m.id, emoji)}
+                  theme={theme}
+                />
+              </V2Bubble>
+              ) : (
               <Bubble
                 mine={mine}
                 senderName={showSender ? m.sender_username : undefined}
@@ -1080,6 +1177,7 @@ export function ChatScreen({ navigation, route }: Props) {
                   theme={theme}
                 />
               </Bubble>
+              )}
             </Pressable>
             </SwipeableMessage>
           );
@@ -1151,6 +1249,55 @@ export function ChatScreen({ navigation, route }: Props) {
           принудительно, окно под клавиатуру не ужимается, а штатный
           KeyboardAvoidingView на Android получает от RN неверную координату
           клавиатуры и отступа не даёт — поле ввода накрывало целиком. */}
+      {v2 ? (
+      <View style={{ borderTopWidth: 1, borderTopColor: t2.border, backgroundColor: t2.bgHeader }}>
+        {isChannelLocked ? (
+          <View style={{ paddingHorizontal: 16, paddingVertical: 14, alignItems: "center" }}>
+            <Text style={{ fontFamily: t2.monoFont, fontSize: 12, color: t2.textMuted }}>
+              {t2.mono ? "// канал · пишет только создатель" : "🔒 Канал — пишет только создатель"}
+            </Text>
+          </View>
+        ) : (
+          <>
+            {recError ? (
+              <V2Notice t={t2} color={t2.danger} onPress={() => setRecError(null)}>микрофон: {recError} (нажми, чтобы скрыть)</V2Notice>
+            ) : null}
+            {recording ? <V2Notice t={t2} color={t2.danger}>Идёт запись… ➤ отправить · ✕ отмена</V2Notice> : null}
+            {attachOpen ? (
+              <V2AttachChips t={t2} items={[
+                { icon: "image", label: "Фото/видео", onPress: pickPhoto },
+                { icon: "cam", label: "Камера", onPress: takePhoto },
+                { icon: "clip", label: "Файл", onPress: pickFile },
+                ...(!isNotes ? [{ icon: "poll" as const, label: "Опрос", onPress: () => { setAttachOpen(false); setShowPollModal(true); } }] : []),
+              ]} />
+            ) : null}
+            {(replyTo || editing) && !recording ? (
+              <V2ComposeContext
+                t={t2}
+                title={editing ? "Редактирование" : `Ответ · ${replyTo?.sender_username ?? ""}`}
+                text={editing ? editing.content ?? "" : replyTo?.content ? markerPreview(replyTo.content) ?? replyTo.content : replyTo?.file_name ? `📎 ${replyTo.file_name}` : "…"}
+                onCancel={cancelCompose}
+              />
+            ) : null}
+            {mentionItems.length > 0 ? <V2MentionChips t={t2} items={mentionItems} onPick={insertMention} /> : null}
+            <V2Composer
+              t={t2}
+              draft={draft}
+              onChangeText={onDraftChange}
+              attachOpen={attachOpen}
+              onToggleAttach={() => setAttachOpen((v) => !v)}
+              uploading={uploading}
+              recording={recording}
+              onStopRecording={(send) => stopRecording(send)}
+              onStartRecording={startRecording}
+              onSend={send}
+              isNotes={!!isNotes}
+              onReminder={() => setShowReminderSheet(true)}
+            />
+          </>
+        )}
+      </View>
+      ) : (
       <View>
         {isChannelLocked ? (
           <View
@@ -1408,6 +1555,7 @@ export function ChatScreen({ navigation, route }: Props) {
           </>
         )}
       </View>
+      )}
 
       <Modal
         visible={!!forwardMsg}
