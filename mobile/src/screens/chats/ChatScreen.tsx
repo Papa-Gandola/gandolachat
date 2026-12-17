@@ -1068,7 +1068,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 edited={m.is_edited}
                 reply={
                   m.reply_to_id && m.reply_to_username
-                    ? { author: m.reply_to_username, text: m.reply_to_content ?? "…" }
+                    ? { author: m.reply_to_username, text: m.reply_to_content ? markerPreview(m.reply_to_content) ?? m.reply_to_content : "…" }
                     : null
                 }
                 status={mine ? (peerLastRead >= m.id ? "read" : "delivered") : undefined}
@@ -1254,7 +1254,9 @@ export function ChatScreen({ navigation, route }: Props) {
               >
                 {editing
                   ? editing.content ?? ""
-                  : replyTo?.content ?? (replyTo?.file_name ? `📎 ${replyTo.file_name}` : "…")}
+                  : replyTo?.content
+                    ? markerPreview(replyTo.content) ?? replyTo.content
+                    : replyTo?.file_name ? `📎 ${replyTo.file_name}` : "…"}
               </Text>
             </View>
             <Pressable onPress={cancelCompose} hitSlop={8}>
@@ -1453,7 +1455,7 @@ export function ChatScreen({ navigation, route }: Props) {
                   paddingBottom: 8,
                 }}
               >
-                «{forwardMsg.content}»
+                «{markerPreview(forwardMsg.content) ?? forwardMsg.content}»
               </Text>
             ) : null}
             <ScrollView>

@@ -6,6 +6,7 @@ import asyncio
 import re
 import time
 from app.models import Chat, Message, User, Reaction, read_receipts, chat_members
+from app.markers import humanize
 from app.mentions import extract_mentions
 from app.ws.manager import manager
 from app.config import settings
@@ -157,7 +158,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: int, db: AsyncSessio
 
             elif event == "forward_message":
                 target_chat_id = data.get("target_chat_id")
-                original_content = data.get("content", "")
+                # Карточка/опрос/созыв пересылаются текстом (маркер в середине
+                # строки карточкой не рисуется — человек видел бы JSON)
+                original_content = humanize(data.get("content", ""), detailed=True) or ""
                 original_author = data.get("original_author", "")
                 if target_chat_id and original_content:
                     # Verify the sender is actually a member of the target chat —
@@ -685,7 +688,7 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
         if row:
             reply_msg, reply_user = row
             reply_to_username = reply_user.username
-            reply_to_content = reply_msg.content
+            reply_to_content = humanize(reply_msg.content)
             reply_to_sender_id = reply_user.id
 
     # Упоминания: `@ник` участников, `@все`, ответ на чужое сообщение

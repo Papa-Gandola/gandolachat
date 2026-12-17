@@ -501,7 +501,7 @@ drop_call_socket`, `broadcast_to_chat(chat_id, msg, exclude_user)`
 | `message` | `chat_id, content, reply_to_id?, _temp_id?` | проверка членства и режима канала; маркеры `/quest_card` и `/poll` в тексте режутся (анти-спуф); счётчик `grammar_errors` по регэкспам; INSERT; WS `message` всем в чате (с `_temp_id` отправителю для замены оптимистичного сообщения); пуш оффлайн-участникам с троттлингом 15 с/чат |
 | `typing` | `chat_id` | бродкаст `typing {chat_id, user_id, username}` остальным |
 | `dota_ready` / `dota_ready_request` | `chat_id, message_id, ready` | эфемерный ready-лист карточки `/dota_call` (TTL 3 ч, в памяти) → `dota_ready_update` |
-| `forward_message` | `target_chat_id, content, original_author, file_url?, file_name?` | новое сообщение `[Переслано от X]` в целевой чат |
+| `forward_message` | `target_chat_id, content, original_author, file_url?, file_name?` | новое сообщение `[Переслано от X]` в целевой чат; маркер (карточка/опрос/созыв) переводится в текст через `app/markers.py` (`humanize(detailed=True)`), как и `reply_to_content` в цитатах |
 | `reaction` / `remove_reaction` | `message_id, emoji` | → `reaction` / `reaction_removed` всему чату |
 | `dota_client_presence` | | десктоп увидел `dota2.exe`; отметка с TTL 180 с (§6.9) |
 | `mark_read` | `chat_id, message_id` | upsert `read_receipts`; `message_read {chat_id, user_id, message_id}` **всем** сокетам чата, включая другие устройства читателя (кросс-девайс прочитанность и гашение уведомлений); затем `push.send_read_sync` (тихий Web Push, §11) |

@@ -7,6 +7,7 @@ from pathlib import Path
 import aiofiles
 import uuid
 from app.database import get_db
+from app.markers import humanize
 from app.mentions import extract_mentions, unread_mention_counts
 from app.models import Chat, User, Message, Reaction, chat_members, read_receipts
 from app.schemas import ChatOut, UserOut, MessageOut, CreateGroupChat, AddMember, ChatStats, UpdateChat
@@ -37,7 +38,8 @@ def _message_out(msg: Message) -> MessageOut:
     reply_content = None
     if msg.reply_to_id and msg.reply_to:
         reply_username = msg.reply_to.sender.username if msg.reply_to.sender else None
-        reply_content = msg.reply_to.content
+        # Цитата карточки — текстом, не JSON (app/markers.py)
+        reply_content = humanize(msg.reply_to.content)
     return MessageOut(
         id=msg.id,
         chat_id=msg.chat_id,

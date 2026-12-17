@@ -214,7 +214,7 @@ export default function V2ChatArea(props: Props) {
                    style={{ display: "flex", gap: 8, padding: "4px 8px", marginBottom: 6, borderRadius: t.r.sm, cursor: "pointer", background: mine ? "rgba(0,0,0,0.18)" : t.bgHeader, borderLeft: `2px solid ${mine ? t.mineInk : t.accent}` }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ ...ui, fontSize: 10.5, fontWeight: 700, color: mine ? t.mineInk : t.accent }}>{msg.reply_to_username}</div>
-                  <div style={{ ...ui, fontSize: 11.5, color: mine ? t.mineInk + "cc" : t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{msg.reply_to_content ? <FormattedText text={msg.reply_to_content} staticSpoiler /> : "…"}</div>
+                  <div style={{ ...ui, fontSize: 11.5, color: mine ? t.mineInk + "cc" : t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{msg.reply_to_content ? <FormattedText text={markerPreview(msg.reply_to_content) ?? msg.reply_to_content} staticSpoiler /> : "…"}</div>
                 </div>
               </div>
             )}
@@ -466,7 +466,7 @@ export default function V2ChatArea(props: Props) {
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300 }} onClick={() => setForwardMsg(null)}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: t.bgElevated, border: `1px solid ${t.borderStrong}`, borderRadius: t.r.lg, padding: 16, width: 340, maxHeight: "60%", overflowY: "auto", boxShadow: t.shadow }}>
             <div style={{ ...ui, color: t.text, fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Переслать сообщение</div>
-            <div style={{ ...ui, color: t.textMuted, fontSize: 12, marginBottom: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>«{forwardMsg.content?.slice(0, 80) || forwardMsg.file_name}»</div>
+            <div style={{ ...ui, color: t.textMuted, fontSize: 12, marginBottom: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>«{(markerPreview(forwardMsg.content || "") ?? forwardMsg.content)?.slice(0, 80) || forwardMsg.file_name}»</div>
             {allChats.filter((c) => c.id !== chat.id).map((c) => {
               const name = c.is_notes ? "Заметки" : c.is_group ? c.name : c.members.find((m) => m.id !== currentUser.id)?.username;
               return (
@@ -541,7 +541,7 @@ export default function V2ChatArea(props: Props) {
             <Icon name="reply" size={13} style={{ color: t.accent, verticalAlign: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ ...ui, fontSize: 10.5, color: t.accent, fontWeight: 600 }}>Ответ · {replyTo.sender_username}</div>
-              <div style={{ ...ui, fontSize: 11.5, color: t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{replyTo.content ? <FormattedText text={replyTo.content} staticSpoiler /> : replyTo.file_name || "…"}</div>
+              <div style={{ ...ui, fontSize: 11.5, color: t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{replyTo.content ? <FormattedText text={markerPreview(replyTo.content) ?? replyTo.content} staticSpoiler /> : replyTo.file_name || "…"}</div>
             </div>
             <Btn t={t} size="sm" icon="x" title="Отменить ответ" onClick={() => setReplyTo(null)} />
           </div>
