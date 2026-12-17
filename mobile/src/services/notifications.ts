@@ -16,7 +16,10 @@ Notifications.setNotificationHandler({
     const data = (notification.request?.content?.data ?? {}) as {
       chat_id?: number;
       type?: string;
+      mention?: boolean | string;
     };
+    // Упоминание меня (`@ник`, `@все`, ответ мне) пробивает мьют чата
+    const isMention = data.mention === true || data.mention === "true";
     const isMuted = typeof data.chat_id === "number" && isChatMutedSync(Number(data.chat_id));
     // Always let incoming calls ring even when muted — calls are not "messages"
     // and the call_signal WS event drives the modal anyway. Users mute chats
@@ -33,7 +36,7 @@ Notifications.setNotificationHandler({
         shouldShowList: true,
       } as unknown as Notifications.NotificationBehavior;
     }
-    if (isMuted && !isCall) {
+    if (isMuted && !isCall && !isMention) {
       return {
         shouldShowAlert: false,
         shouldPlaySound: false,

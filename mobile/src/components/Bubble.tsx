@@ -20,10 +20,13 @@ interface Props {
   edited?: boolean;
   // Group chats: name of the sender, shown above other people's messages.
   senderName?: string;
+  // Ники участников — подсветка `@ник`; highlight — в сообщении упомянули меня
+  mentionNames?: string[];
+  highlight?: boolean;
   children?: ReactNode;
 }
 
-export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage, media, reply, edited, senderName, children }: Props) {
+export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage, media, reply, edited, senderName, mentionNames, highlight, children }: Props) {
   const theme = useTheme();
   return (
     <View
@@ -32,6 +35,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
         justifyContent: mine ? "flex-end" : "flex-start",
         paddingHorizontal: 14,
         paddingVertical: 3,
+        ...(highlight ? { backgroundColor: theme.colors.accent + "16", borderLeftWidth: 3, borderLeftColor: theme.colors.accent } : null),
       }}
     >
       <View
@@ -110,6 +114,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
         {text ? (
           <FormattedText
             text={text}
+            mentionNames={mentionNames}
             style={{
               fontSize: 13.5,
               lineHeight: 19,

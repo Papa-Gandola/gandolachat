@@ -55,7 +55,7 @@ export default function Sidebar({
   const {
     pendingUsers, setPendingUsers,
     updateStatus, setUpdateStatus, updatePercent, showUpdateBanner, setShowUpdateBanner, isDebInstall,
-    onlineUsers, unread, setUnread, activeCalls, pokerChats,
+    onlineUsers, unread, setUnread, mentions, activeCalls, pokerChats,
   } = useSidebarData({ currentUser, activeChatId });
   const ui = useUi();
 
@@ -182,6 +182,12 @@ export default function Sidebar({
             </span>
           ) : null}
         </div>
+        {(mentions.get(chat.id) || 0) > 0 && (
+          <span title="Тебя упомянули" style={{
+            ...s.unreadBadge, marginRight: 4, background: "var(--accent)", color: "var(--accent-text)", fontWeight: 800,
+            ...(isNeo ? { borderRadius: 0, ...mono } : {}),
+          }}>@</span>
+        )}
         {unreadCount > 0 && (
           <span style={{
             ...s.unreadBadge,

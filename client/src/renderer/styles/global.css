@@ -192,6 +192,11 @@ a { color: var(--text-link); text-decoration: none; }
 .msg-row-hover:hover {
   background: rgba(4, 4, 5, 0.12);
 }
+/* Упоминание @ник в тексте и строка сообщения, где упомянули меня */
+.mention { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; padding: 0 2px; }
+body.theme-neo .mention { border-radius: 0; }
+.msg-row-hover.msg-mentions-me { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.v2-msg.msg-mentions-me { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 /* Brief flash when you jump to a message via reply preview */
 .msg-row-hover.msg-highlight {
   background: rgba(88, 101, 242, 0.18);

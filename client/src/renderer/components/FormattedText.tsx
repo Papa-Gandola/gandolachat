@@ -56,7 +56,31 @@ function parse(text: string): Node[] {
 // URLs (http(s)://…), stopped at whitespace. Trailing punctuation trimmed after match.
 const URL_RE = /(https?:\/\/[^\s<>]+)/gi;
 
-function renderText(text: string, keyBase: string): React.ReactNode[] {
+// Упоминания `@ник` (имена участников чата + «все») — акцентом. Передаются
+// из переписки списком, по нему строится регэксп (ники могут быть с
+// пробелами, длинные раньше коротких — см. app/mentions.py на сервере).
+function mentionRe(names: string[] | undefined): RegExp | null {
+  if (!names || names.length === 0) return null;
+  const esc = [...names, "все", "всем", "all", "everyone", "here"].filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(^|[^\\w@])(@(?:${esc.join("|")}))(?![\\w])`, "giu");
+}
+
+function renderPlain(text: string, keyBase: string, mentions: string[] | undefined): React.ReactNode[] {
+  const re = mentionRe(mentions);
+  if (!re) return [<EmojiText key={`${keyBase}-t`} text={text} />];
+  const out: React.ReactNode[] = [];
+  let last = 0; let n = 0; let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const start = m.index + m[1].length;
+    if (start > last) out.push(<EmojiText key={`${keyBase}-p${n++}`} text={text.slice(last, start)} />);
+    out.push(<span key={`${keyBase}-m${n++}`} className="mention">{m[2]}</span>);
+    last = start + m[2].length;
+  }
+  if (last < text.length) out.push(<EmojiText key={`${keyBase}-p${n++}`} text={text.slice(last)} />);
+  return out;
+}
+
+function renderText(text: string, keyBase: string, mentions?: string[]): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   if (typeof text !== "string") return out;
   let lastIdx = 0;
@@ -69,7 +93,7 @@ function renderText(text: string, keyBase: string): React.ReactNode[] {
     const trailing = url.match(/[.,!?;:)\]}]+$/);
     if (trailing) url = url.slice(0, url.length - trailing[0].length);
     if (match.index > lastIdx) {
-      out.push(<EmojiText key={`${keyBase}-t${counter++}`} text={text.slice(lastIdx, match.index)} />);
+      out.push(...renderPlain(text.slice(lastIdx, match.index), `${keyBase}-t${counter++}`, mentions));
     }
     out.push(
       <a
@@ -85,16 +109,16 @@ function renderText(text: string, keyBase: string): React.ReactNode[] {
   }
   if (lastIdx < text.length) {
     // Эмодзи в тексте — шрифтом Twemoji (стиль «Б», см. Emoji.tsx)
-    out.push(<EmojiText key={`${keyBase}-t${counter++}`} text={text.slice(lastIdx)} />);
+    out.push(...renderPlain(text.slice(lastIdx), `${keyBase}-t${counter++}`, mentions));
   }
   return out;
 }
 
-function renderNodes(nodes: Node[], key = 0, noBold = false, staticSpoiler = false): React.ReactNode[] {
+function renderNodes(nodes: Node[], key = 0, noBold = false, staticSpoiler = false, mentions?: string[]): React.ReactNode[] {
   return nodes.map((node, idx) => {
     const k = `${key}-${idx}`;
-    if (node.type === "text") return <React.Fragment key={k}>{renderText(node.content as string, k)}</React.Fragment>;
-    const inner = renderNodes(node.content as Node[], idx, noBold, staticSpoiler);
+    if (node.type === "text") return <React.Fragment key={k}>{renderText(node.content as string, k, mentions)}</React.Fragment>;
+    const inner = renderNodes(node.content as Node[], idx, noBold, staticSpoiler, mentions);
     if (node.type === "bolditalic") return noBold ? <em key={k}>{inner}</em> : <strong key={k}><em>{inner}</em></strong>;
     if (node.type === "bold") return noBold ? <React.Fragment key={k}>{inner}</React.Fragment> : <strong key={k}>{inner}</strong>;
     if (node.type === "italic") return <em key={k}>{inner}</em>;
@@ -150,11 +174,13 @@ export default function FormattedText({
   text,
   noBold = false,
   staticSpoiler = false,
+  mentionNames,
 }: {
   text: string;
   noBold?: boolean;
   staticSpoiler?: boolean;
+  mentionNames?: string[];
 }) {
   const nodes = parse(text);
-  return <>{renderNodes(nodes, 0, noBold, staticSpoiler)}</>;
+  return <>{renderNodes(nodes, 0, noBold, staticSpoiler, mentionNames)}</>;
 }

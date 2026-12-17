@@ -384,6 +384,43 @@ print-логи видны в `docker compose logs` с опозданием (не
   сказано в приветствии. Тест: scratchpad `test_ai_bot.py` (28 проверок,
   Gemini подменён; квота в тесте 4). Клиенты НЕ менялись: бот — обычный
   юзер, `UserOut.is_bot` отдаётся на будущее (🤖, скрыть «позвонить»).
+- `app/mentions.py` — **упоминания «@ мне»** (пакет дизайнера 15.12,
+  хозяин 17.12 «давай упоминания»; десктоп 3.1.3, мобилка CHANGELOG_ID
+  2026-12-17, миграция 0019 `messages.mention_ids` JSONB + GIN).
+  `extract_mentions(content, members, sender, reply_to_sender)`: `@ник`
+  участников чата (ники С ПРОБЕЛАМИ — матчим по списку участников, длинные
+  раньше коротких, регистр не важен, `mail@gandola.ru` не ловится),
+  `@все|всем|all|everyone|here` — все кроме автора, ответ на чужое
+  сообщение = упоминание его автора (макет: «упоминания + ответы мне» в
+  одном счётчике); автор себя не упоминает. Считается в `handle_message`
+  (WS), подписи файла (`/files`) и ПЕРЕсчитывается в `handle_edit_message`;
+  бот (ai.py), пересылка и серверные карточки упоминаний не ставят.
+  `MessageOut.mentions: list[int]` (из колонки, свойство `Message.mentions`)
+  — в истории, WS `message` и `message_edited`. `GET /api/chats/mentions/
+  counts` → `{chat_id: n}` непрочитанных упоминаний (id > last_read из
+  read_receipts, не свои, `mention_ids @> [me]`) — сбрасывается обычным
+  mark_read. **Пуш упомянутым — всегда**: мимо троттлинга 15с/чат, заголовок
+  `@ ник · чат`, в data `mention: true` — мобилка по нему пробивает мьют
+  (`notifications.ts`), остальным участникам пуш как раньше (без
+  упомянутых). Клиенты: десктоп — `useSidebarData.mentions` (снимок +
+  инкремент по WS `message` с `mentions ∋ me`, сброс по своему
+  `message_read` и при открытии чата), классика — бейдж «@» у счётчика,
+  v2 — чип «@ мне» (фильтр) + пилл «@» в строке; `useChatLogic`:
+  упоминание пробивает мьют чата (звук + уведомление с «@ ник»),
+  `mentionsMe(msg)` → класс `msg-mentions-me` (фон + полоса слева, обе
+  переписки), `FormattedText mentionNames` — `@ник` акцентом (`.mention`);
+  **автодополнение** — `@` + префикс в contenteditable → `MentionPopup`
+  (участники + «все»), стрелки/Enter/Tab/Esc через `handleMentionKey`
+  ПЕРВЫМ в onKeyDown обоих композеров (Esc при открытой подсказке не
+  закрывает чат), вставка `insertMention` заменяет «@префикс» через
+  execCommand. Мобилка: `useChats.mentions` → `ChatRow.mentioned` (бейдж
+  «@», a11y «Тебя упомянули»), `Bubble highlight/mentionNames`,
+  `ChatScreen` грузит участников (`chatApi.list`) — чипы «Упомянуть N»
+  над полем ввода при `@префикс` в конце черновика; кнопка отправки
+  получила a11y «Отправить». Проверка: scratchpad `test_mentions.py`
+  (22: разбор, WS-пейлоад, счётчики, mark_read, правка, @все, файл),
+  `pw/mentions.js <uiA> <uiB>` (подсказка, вставка, бейдж/чип, подсветка,
+  сброс, @все, Esc), `pw/pwa_mentions.js` (PWA ↔ десктоп).
 - `app/notes.py` — «Заметки»: личный чат (Chat.is_notes=True, один участник,
   лениво через GET /api/chats/notes) + напоминания (таблица reminders,
   миграция 0007): POST/GET/DELETE /api/notes/reminders, карточка
@@ -888,7 +925,8 @@ print-логи видны в `docker compose logs` с опозданием (не
   всё даром; что было открыто ≤12, остаётся),
   0017 users.is_bot (бот с нейросетью, app/ai.py),
   0018 xmas_trees / xmas_ornaments / xmas_votes / xmas_contests («Ёлка»,
-  app/compendium/tree.py).
+  app/compendium/tree.py),
+  0019 messages.mention_ids JSONB + GIN (упоминания, app/mentions.py).
   Только добавления; прогоняются сами на старте.
 
 ## Клиент десктоп (`client/`, Electron + React + Vite)

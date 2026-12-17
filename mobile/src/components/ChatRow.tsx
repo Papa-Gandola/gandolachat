@@ -13,6 +13,8 @@ export interface ChatRowData {
   last: string;
   ts: string;
   unread?: number;
+  // Среди непрочитанных есть упоминание меня — бейдж «@»
+  mentioned?: boolean;
   online?: boolean;
   group?: boolean;
   typing?: boolean;
@@ -113,6 +115,11 @@ export function ChatRow({ chat, onPress, active }: Props) {
             />
           )}
           {chat.muted ? <Text style={{ color: theme.colors.inkMuted, fontSize: 13 }}>🔕</Text> : null}
+          {chat.mentioned ? (
+            <View accessibilityLabel="Тебя упомянули" style={{ minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: theme.colors.accent, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontFamily: theme.fonts.mono, fontWeight: "800", fontSize: 11, color: theme.colors.accentText }}>@</Text>
+            </View>
+          ) : null}
           <Unread count={chat.unread} />
         </View>
       </View>

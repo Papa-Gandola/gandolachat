@@ -6,6 +6,7 @@ import asyncio
 import re
 import time
 from app.models import Chat, Message, User, Reaction, read_receipts, chat_members
+from app.mentions import extract_mentions
 from app.ws.manager import manager
 from app.config import settings
 
@@ -657,8 +658,9 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
         # вторую живую карточку от чужого имени (грабля №6, 4-е место)
         return
 
+    from sqlalchemy.orm import selectinload
     result = await db.execute(
-        select(Chat).join(Chat.members).where(Chat.id == chat_id, User.id == sender_id)
+        select(Chat).options(selectinload(Chat.members)).join(Chat.members).where(Chat.id == chat_id, User.id == sender_id)
     )
     chat = result.scalar_one_or_none()
     if not chat:
@@ -674,6 +676,7 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
     # Build reply info
     reply_to_username = None
     reply_to_content = None
+    reply_to_sender_id = None
     if reply_to_id:
         reply_result = await db.execute(
             select(Message, User).join(User, Message.sender_id == User.id).where(Message.id == reply_to_id)
@@ -683,12 +686,17 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
             reply_msg, reply_user = row
             reply_to_username = reply_user.username
             reply_to_content = reply_msg.content
+            reply_to_sender_id = reply_user.id
+
+    # Упоминания: `@ник` участников, `@все`, ответ на чужое сообщение
+    mention_ids = extract_mentions(content, [(m.id, m.username) for m in chat.members], sender_id, reply_to_sender_id)
 
     msg = Message(
         chat_id=chat_id,
         sender_id=sender_id,
         content=content,
         reply_to_id=reply_to_id,
+        mention_ids=mention_ids or None,
     )
     db.add(msg)
 
@@ -715,6 +723,7 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
         "reply_to_id": reply_to_id,
         "reply_to_username": reply_to_username,
         "reply_to_content": reply_to_content,
+        "mentions": mention_ids,
         "_temp_id": temp_id,
     }
     await manager.broadcast_to_chat(chat_id, payload)
@@ -742,10 +751,34 @@ async def handle_message(data: dict, sender_id: int, db: AsyncSession):
             # notification card in the shade and will see new messages when
             # they open the chat. Prevents the "ding ding ding" experience
             # when someone fires 20 messages in a row.
-            if should_throttle_message_push(chat_id):
+            # Упомянутым — пуш ВСЕГДА (мимо троттлинга 15с/чат и мимо мьюта на
+            # клиенте: data.mention=True), остальным — как раньше
+            throttled = should_throttle_message_push(chat_id)
+            mentioned = [uid for uid in mention_ids if uid != sender_id]
+            if mentioned:
+                body_text = (content[:140] + "…") if len(content) > 140 else content
+                peer_user_id = None if chat_full.is_group else sender_id
+                await send_push(
+                    db,
+                    mentioned,
+                    title=f"@ {sender.username}" + (f" · {chat_full.name}" if chat_full.is_group and chat_full.name else ""),
+                    body=body_text,
+                    data={
+                        "type": "message",
+                        "chat_id": chat_id,
+                        "message_id": msg.id,
+                        "is_group": chat_full.is_group,
+                        "peer_user_id": peer_user_id,
+                        "chat_name": chat_full.name or sender.username,
+                        "notification_tag": f"chat-{chat_id}",
+                        "mention": True,
+                    },
+                    channel_id="messages",
+                )
+            if throttled:
                 pass
             else:
-                recipients = [m.id for m in chat_full.members if m.id != sender_id]
+                recipients = [m.id for m in chat_full.members if m.id != sender_id and m.id not in mentioned]
                 body_text = (content[:140] + "…") if len(content) > 140 else content
                 title = chat_full.name if chat_full.is_group else sender.username
                 sub_body = f"{sender.username}: {body_text}" if chat_full.is_group else body_text
@@ -798,6 +831,17 @@ async def handle_edit_message(data: dict, user_id: int, db: AsyncSession):
 
     msg.content = new_content
     msg.is_edited = True
+    # Упоминания пересчитываем по новому тексту (ответ-упоминание остаётся)
+    try:
+        from sqlalchemy.orm import selectinload
+        chat_m = (await db.execute(select(Chat).options(selectinload(Chat.members)).where(Chat.id == msg.chat_id))).scalar_one_or_none()
+        reply_sender = None
+        if msg.reply_to_id:
+            reply_sender = (await db.execute(select(Message.sender_id).where(Message.id == msg.reply_to_id))).scalar_one_or_none()
+        if chat_m:
+            msg.mention_ids = extract_mentions(new_content, [(m.id, m.username) for m in chat_m.members], user_id, reply_sender) or None
+    except Exception as _m_err:
+        print(f"[mentions][edit] failed: {type(_m_err).__name__}: {_m_err}")
     await db.commit()
 
     await manager.broadcast_to_chat(msg.chat_id, {
@@ -805,6 +849,7 @@ async def handle_edit_message(data: dict, user_id: int, db: AsyncSession):
         "message_id": msg_id,
         "chat_id": msg.chat_id,
         "content": new_content,
+        "mentions": list(msg.mention_ids or []),
     })
 
 

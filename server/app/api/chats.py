@@ -7,6 +7,7 @@ from pathlib import Path
 import aiofiles
 import uuid
 from app.database import get_db
+from app.mentions import extract_mentions, unread_mention_counts
 from app.models import Chat, User, Message, Reaction, chat_members, read_receipts
 from app.schemas import ChatOut, UserOut, MessageOut, CreateGroupChat, AddMember, ChatStats, UpdateChat
 from app.auth import get_current_user
@@ -53,6 +54,7 @@ def _message_out(msg: Message) -> MessageOut:
         reactions=[{"emoji": r.emoji, "user_id": r.user_id} for r in (msg.reactions if hasattr(msg, 'reactions') and msg.reactions else [])],
         created_at=msg.created_at,
         media_group_id=msg.media_group_id,
+        mentions=list(msg.mention_ids or []),
     )
 
 
@@ -625,6 +627,11 @@ async def upload_file(
     if clean_caption.startswith("/quest_card") or __re_poll.match(clean_caption):
         clean_caption = ""
 
+    mention_ids: list[int] = []
+    if clean_caption:
+        chat_m = (await db.execute(select(Chat).options(selectinload(Chat.members)).where(Chat.id == chat_id))).scalar_one_or_none()
+        if chat_m:
+            mention_ids = extract_mentions(clean_caption, [(m.id, m.username) for m in chat_m.members], current_user.id)
     msg = Message(
         chat_id=chat_id,
         sender_id=current_user.id,
@@ -632,6 +639,7 @@ async def upload_file(
         file_name=original_name,
         content=clean_caption or None,
         media_group_id=(media_group_id[:40] if media_group_id else None),
+        mention_ids=mention_ids or None,
     )
     db.add(msg)
     await db.commit()
@@ -736,6 +744,15 @@ async def get_read_status(
         select(read_receipts).where(read_receipts.c.chat_id == chat_id)
     )
     return [{"user_id": r.user_id, "last_read_message_id": r.last_read_message_id} for r in result.all()]
+
+
+@router.get("/mentions/counts")
+async def get_mention_counts(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """{chat_id: непрочитанные упоминания меня} — для чипа «@ мне» и бейджей."""
+    return await unread_mention_counts(db, current_user.id)
 
 
 @router.get("/unread/counts")

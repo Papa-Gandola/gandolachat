@@ -5,6 +5,7 @@ import { showChatNotification } from "../services/notify";
 import { playMessageSound } from "../services/sounds";
 import { filePreview, markerPreview } from "../services/markers";
 import { getNotifyPrefs } from "../services/prefs";
+import type { MentionItem } from "./MentionPopup";
 
 // Вся логика переписки без разметки: сообщения и очередь отправки, WS
 // (новые/правки/удаления/реакции/прочитанность/опросы/закрепы/созыв),
@@ -89,6 +90,71 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
   const fileRef = useRef<HTMLInputElement>(null);
   const textInputRef = useRef<HTMLDivElement>(null);
   const editInputRef = useRef<HTMLDivElement>(null);
+
+  // ── Упоминания: `@` + префикс в поле ввода → подсказка участников ──
+  // (пакет дизайнера 15.12; 3.1.3). Запрос считается от каретки назад до
+  // «@», вставка заменяет этот кусок на «@Ник » через execCommand (обе
+  // переписки — contenteditable, undo и форматирование не ломаются).
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const mentionsMe = (m: { mentions?: number[]; sender_id?: number }) =>
+    !!m && Array.isArray(m.mentions) && m.mentions.includes(currentUser.id) && m.sender_id !== currentUser.id;
+  const mentionNames = chat.members.map((m) => m.username);
+  const mentionItems: MentionItem[] = mentionQuery == null ? [] : (() => {
+    const q = mentionQuery.toLowerCase();
+    const people = chat.members
+      .filter((m) => m.id !== currentUser.id && (!q || m.username.toLowerCase().includes(q)))
+      .slice(0, 6)
+      .map((m) => ({ id: m.id, name: m.username, user: m } as MentionItem));
+    const all: MentionItem[] = chat.is_group && (!q || "все".startsWith(q) || "all".startsWith(q)) ? [{ id: "all", name: "все" }] : [];
+    return [...people, ...all];
+  })();
+
+  // Найти «@префикс» перед кареткой внутри поля ввода
+  function mentionRangeAtCaret(): { node: Text; start: number; end: number; query: string } | null {
+    const el = textInputRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0 || !sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    const node = r.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE || !el.contains(node)) return null;
+    const before = (node.textContent || "").slice(0, r.startOffset);
+    const m = /(^|[\s(])@([^\s@]{0,30})$/u.exec(before);
+    if (!m) return null;
+    const start = r.startOffset - m[2].length - 1;
+    return { node: node as Text, start, end: r.startOffset, query: m[2] };
+  }
+  function updateMention() {
+    const hit = mentionRangeAtCaret();
+    const next = hit ? hit.query : null;
+    setMentionQuery((prev) => (prev === next ? prev : next));
+    if (hit) setMentionIndex(0);
+  }
+  function insertMention(item: MentionItem) {
+    const hit = mentionRangeAtCaret();
+    const el = textInputRef.current;
+    if (!el) return;
+    const sel = window.getSelection();
+    if (hit && sel) {
+      const range = document.createRange();
+      range.setStart(hit.node, hit.start);
+      range.setEnd(hit.node, hit.end);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    document.execCommand("insertText", false, `@${item.name} `);
+    setText(el.innerText.trim());
+    setMentionQuery(null);
+  }
+  // Клавиши подсказки; true = событие съедено (вызывать первым в onKeyDown)
+  function handleMentionKey(e: React.KeyboardEvent): boolean {
+    if (mentionQuery == null || mentionItems.length === 0) return false;
+    if (e.key === "ArrowDown") { e.preventDefault(); setMentionIndex((i) => (i + 1) % mentionItems.length); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); setMentionIndex((i) => (i - 1 + mentionItems.length) % mentionItems.length); return true; }
+    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); insertMention(mentionItems[Math.min(mentionIndex, mentionItems.length - 1)]); return true; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMentionQuery(null); return true; }
+    return false;
+  }
   const typingTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const atBottomRef = useRef(true);
 
@@ -144,14 +210,16 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
       const atBottomNow = atBottomRef.current;
       if (!isMine) {
         const isMuted = JSON.parse(localStorage.getItem("mutedChats") || "[]").includes(chat.id);
-        if (!isMuted) {
+        // Упоминания (`@ник`, `@все`, ответ мне) пробивают мьют чата
+        const mentioned = Array.isArray(data.mentions) && data.mentions.includes(currentUser.id);
+        if (!isMuted || mentioned) {
           // Настройки → Уведомления (3.1.1): звук и системные уведомления
           // можно выключить порознь; по умолчанию оба включены, как раньше
           const prefs = getNotifyPrefs();
           if (prefs.sound) playMessageSound();
           // Служебные маркеры (карточки компендиума и т.п.) — человеческим текстом
           const body = data.content ? (markerPreview(data.content) ?? data.content) : filePreview(data.file_name);
-          showNotification(data.sender_username, body);
+          showNotification(mentioned ? `@ ${data.sender_username}` : data.sender_username, body);
         }
         // Only auto-mark-read if the new message is going to be visible (we're at the bottom
         // and the window has focus). Otherwise leave it unread — IntersectionObserver will
@@ -208,7 +276,7 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
     const editHandler = (data: any) => {
       if (data.chat_id !== chat.id) return;
       setMessages((prev) =>
-        prev.map((m) => m.id === data.message_id ? { ...m, content: data.content, is_edited: true } : m)
+        prev.map((m) => m.id === data.message_id ? { ...m, content: data.content, is_edited: true, ...(Array.isArray(data.mentions) ? { mentions: data.mentions } : {}) } : m)
       );
     };
 
@@ -944,6 +1012,7 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
 
 
   return {
+    mentionsMe, mentionNames, mentionQuery, setMentionQuery, mentionItems, mentionIndex, setMentionIndex, updateMention, insertMention, handleMentionKey,
     messages,
     setMessages,
     pendingMsgs,

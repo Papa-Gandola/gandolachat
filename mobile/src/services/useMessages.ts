@@ -110,7 +110,8 @@ export function useMessages(chatId: string): MessagesState {
       if ((d.chat_id as number) !== numericId) return;
       const id = d.message_id as number;
       const content = d.content as string;
-      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content, is_edited: true } : m)));
+      const mentions = Array.isArray(d.mentions) ? (d.mentions as number[]) : undefined;
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content, is_edited: true, ...(mentions ? { mentions } : {}) } : m)));
     };
     const onDeleted = (d: Record<string, unknown>) => {
       if ((d.chat_id as number) !== numericId) return;

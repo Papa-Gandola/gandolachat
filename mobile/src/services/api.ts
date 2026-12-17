@@ -188,6 +188,8 @@ export interface MessageOut {
   reply_to_id?: number | null;
   reply_to_username?: string | null;
   reply_to_content?: string | null;
+  // Кого упомянули (`@ник`, `@все`, ответ на сообщение) — user_id, считает сервер
+  mentions?: number[];
   created_at: string;
   media_group_id?: string | null;
   reactions?: Array<{ emoji: string; user_id: number }>;
@@ -363,6 +365,8 @@ export const chatApi = {
     return getInstance().get<MessageOut[]>(`/api/chats/${chatId}/messages?${params}`);
   },
   getUnreadCounts: () => getInstance().get<Record<string, number>>("/api/chats/unread/counts"),
+  // {chat_id: непрочитанные упоминания меня} — бейдж «@» в списке чатов
+  getMentionCounts: () => getInstance().get<Record<string, number>>("/api/chats/mentions/counts"),
   getOnlineUsers: () => getInstance().get<{ online_user_ids: number[] }>("/api/chats/online/users"),
   getReadStatus: (chatId: number) =>
     getInstance().get<Array<{ user_id: number; last_read_message_id: number | null }>>(

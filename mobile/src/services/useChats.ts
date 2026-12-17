@@ -94,6 +94,8 @@ export function useChats(): ChatsState {
   const { user, token } = useAuth();
   const [raw, setRaw] = useState<ChatOut[]>([]);
   const [unread, setUnread] = useState<Record<string, number>>({});
+  // Непрочитанные упоминания меня (`@ник`, `@все`, ответы мне) по чатам
+  const [mentions, setMentions] = useState<Record<string, number>>({});
   const [online, setOnline] = useState<Set<number>>(new Set());
   const [typingChats, setTypingChats] = useState<Set<number>>(new Set());
   const typingTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
@@ -112,11 +114,13 @@ export function useChats(): ChatsState {
     }
     // allSettled so one failing endpoint (e.g. unread counts) doesn't wipe out
     // the chat list or online status.
-    const [chatsRes, unreadRes, onlineRes] = await Promise.allSettled([
+    const [chatsRes, unreadRes, onlineRes, mentionRes] = await Promise.allSettled([
       chatApi.list(),
       chatApi.getUnreadCounts(),
       chatApi.getOnlineUsers(),
+      chatApi.getMentionCounts(),
     ]);
+    if (mentionRes.status === "fulfilled") setMentions(mentionRes.value.data);
     if (chatsRes.status === "fulfilled") setRaw(chatsRes.value.data);
     else if (!silent) setError(apiErrorMessage(chatsRes.reason));
     if (unreadRes.status === "fulfilled") {
@@ -193,6 +197,9 @@ export function useChats(): ChatsState {
         setUnread((prev) =>
           prev[String(m.chat_id)] ? { ...prev, [String(m.chat_id)]: 0 } : prev,
         );
+        setMentions((prev) =>
+          prev[String(m.chat_id)] ? { ...prev, [String(m.chat_id)]: 0 } : prev,
+        );
         // …и уведомление этого чата в шторке (прочитали на компе — или тут)
         void dismissChatNotifications(Number(m.chat_id));
       }
@@ -267,6 +274,7 @@ export function useChats(): ChatsState {
         last: senderPrefix + lastText,
         ts: formatTs(last?.created_at),
         unread: unread[String(c.id)] ?? 0,
+        mentioned: (mentions[String(c.id)] ?? 0) > 0,
         // Заметки — «сам с собой»: без зелёной точки, своего аватара и
         // peerId (иначе шапка открывала бы собственный профиль).
         online: c.is_notes ? false : isOnline,
@@ -279,7 +287,7 @@ export function useChats(): ChatsState {
         typing: typingChats.has(c.id),
       };
     });
-  }, [raw, user, unread, online, typingChats]);
+  }, [raw, user, unread, mentions, online, typingChats]);
 
   return { chats, raw, loading, error, refresh };
 }
