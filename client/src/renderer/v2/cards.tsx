@@ -50,7 +50,7 @@ const openCompendium = () => window.dispatchEvent(new CustomEvent("set-app-mode"
 
 // Карточка Гандолиума: задание / анти / командное / итоги недели / ставки /
 // финал сезона. Те же поля payload, что в QuestCardMsg.
-export function V2QuestCard({ t, payload, senderName, time, dense }: { t: V2Theme; payload: any; senderName: string; time: string; dense?: boolean }) {
+export function V2QuestCard({ t, payload, senderName, avatarUrl, time, dense }: { t: V2Theme; payload: any; senderName: string; avatarUrl?: string | null; time: string; dense?: boolean }) {
   const kind: string = payload.kind || "quest";
   const special: string | undefined = payload.special;
   const isAnti = kind === "anti";
@@ -130,7 +130,7 @@ export function V2QuestCard({ t, payload, senderName, time, dense }: { t: V2Them
   return (
     <CardFrame t={t} color={color} title={header} right={time} onClick={openCompendium} dense={dense}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-        <V2Avatar t={t} name={who || "?"} size={34} />
+        <V2Avatar t={t} name={who || "?"} url={isTeam ? null : avatarUrl} size={34} />
         <div style={{ flex: 1, minWidth: 0 }}>
           {items.map((it, i) => {
             const secret = it.cat === "secret";

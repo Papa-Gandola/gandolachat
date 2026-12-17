@@ -119,7 +119,12 @@ export default function V2ChatArea(props: Props) {
     if (c.startsWith("/quest_card ")) {
       let qp: any = null;
       try { qp = JSON.parse(c.slice(12)); } catch { /* текстом */ }
-      if (qp) return <V2QuestCard t={t} payload={qp} senderName={msg.sender_username} time={time} dense={compact} />;
+      if (qp) {
+        // Аватар героя карточки: участник по user_id из payload, иначе
+        // отправитель (поллер постит карточку от имени самого игрока)
+        const hero = typeof qp.user_id === "number" ? chat.members.find((m) => m.id === qp.user_id) : undefined;
+        return <V2QuestCard t={t} payload={qp} senderName={msg.sender_username} avatarUrl={hero?.avatar_url ?? msg.sender_avatar} time={time} dense={compact} />;
+      }
     }
     if (chat.is_notes && c.startsWith("/reminder ")) {
       let rp: any = null;
