@@ -421,6 +421,18 @@ print-логи видны в `docker compose logs` с опозданием (не
   (22: разбор, WS-пейлоад, счётчики, mark_read, правка, @все, файл),
   `pw/mentions.js <uiA> <uiB>` (подсказка, вставка, бейдж/чип, подсветка,
   сброс, @все, Esc), `pw/pwa_mentions.js` (PWA ↔ десктоп).
+- `app/markers.py` — **маркер → текст** (баг хозяина 18.12: ответ на
+  карточку Гандолиума и её пересылка показывали сырой JSON — в цитате и в
+  `[Переслано от …]\n…` маркер стоит не в начале строки, карточка не
+  рисуется). `marker_preview(content, detailed)` — зеркало клиентского
+  `markerPreview` (`/quest_card`, `/poll`, `/dota_call`, `/reminder`,
+  `/poker_table`, `/call_record`), `detailed` добавляет задания и газ
+  («💀 Прожарка: ник: «Жесть» -25 ⛽»); `humanize` = перевод или текст
+  как есть. Зовётся в `reply_to_content` (ws/handler новое сообщение,
+  chats.py `_message_out`) и в `forward_message` (detailed). Клиенты
+  (десктоп 3.1.4 оба чата, мобилка) вдобавок переводят цитату и превью
+  пересылки сами через `markerPreview` — страховка от старого сервера.
+  Тест: scratchpad `test_forward_card.py` (10).
 - `app/notes.py` — «Заметки»: личный чат (Chat.is_notes=True, один участник,
   лениво через GET /api/chats/notes) + напоминания (таблица reminders,
   миграция 0007): POST/GET/DELETE /api/notes/reminders, карточка

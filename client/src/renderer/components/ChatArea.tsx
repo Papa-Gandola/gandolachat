@@ -565,7 +565,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                           title="Перейти к сообщению"
                         >
                           <span style={{ ...s.replyAuthor, ...authorOverride }}>{msg.reply_to_username}</span>
-                          <span style={{ ...s.replyText, ...textOverride }}>{msg.reply_to_content ? <FormattedText text={msg.reply_to_content} staticSpoiler /> : "..."}</span>
+                          <span style={{ ...s.replyText, ...textOverride }}>{msg.reply_to_content ? <FormattedText text={markerPreview(msg.reply_to_content) ?? msg.reply_to_content} staticSpoiler /> : "..."}</span>
                         </div>
                       );
                     })()}
@@ -877,7 +877,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
         <div style={s.imageOverlay} onClick={() => setForwardMsg(null)}>
           <div style={s.forwardModal} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ color: "var(--text-header)", margin: "0 0 12px" }}>Переслать сообщение</h3>
-            <p style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 12 }}>"{forwardMsg.content?.slice(0, 80)}"</p>
+            <p style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 12 }}>"{(markerPreview(forwardMsg.content || "") ?? forwardMsg.content)?.slice(0, 80)}"</p>
             {allChats.filter((c) => c.id !== chat.id).map((c) => {
               const name = c.is_group ? c.name : c.members.find((m) => m.id !== currentUser.id)?.username;
               return (
@@ -1092,7 +1092,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
         <div style={s.replyBar}>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
             Ответ для <b>{replyTo.sender_username}</b>:{" "}
-            {replyTo.content ? <FormattedText text={replyTo.content} staticSpoiler /> : "..."}
+            {replyTo.content ? <FormattedText text={markerPreview(replyTo.content) ?? replyTo.content} staticSpoiler /> : "..."}
           </span>
           <button style={s.replyBarClose} onClick={() => setReplyTo(null)}>✕</button>
         </div>
