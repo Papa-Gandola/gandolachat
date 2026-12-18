@@ -4,6 +4,7 @@ import { ChatRowData } from "../components/ChatRow";
 import { apiErrorMessage, chatApi, ChatOut } from "./api";
 import { useAuth } from "./AuthContext";
 import { dismissChatNotifications, pruneReadNotifications } from "./notifications";
+import { publishCounts } from "../v2/shellStore";
 import { wsService } from "./ws";
 
 // Deterministic palette per chat id — same chat keeps the same avatar tint
@@ -288,6 +289,14 @@ export function useChats(): ChatsState {
       };
     });
   }, [raw, user, unread, mentions, online, typingChats]);
+
+  // Суммы для таб-бара нового интерфейса (бейдж «Чаты»)
+  useEffect(() => {
+    publishCounts(
+      chats.reduce((n, c) => n + (c.unread ?? 0), 0),
+      chats.reduce((n, c) => n + (c.mentioned ? 1 : 0), 0),
+    );
+  }, [chats]);
 
   return { chats, raw, loading, error, refresh };
 }

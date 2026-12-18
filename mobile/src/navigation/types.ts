@@ -49,6 +49,10 @@ export type ProfileStackParamList = {
   MyProfile: undefined;
   Settings: undefined;
   Updates: undefined;
+  // Новый интерфейс: экран «Я» ведёт в привязку Steam и смену пароля
+  // отдельными экранами (в классике это секции MyProfile)
+  ProfileDota: undefined;
+  ProfileSecurity: undefined;
 };
 
 export type MainTabsParamList = {
