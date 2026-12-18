@@ -13,6 +13,7 @@ import {
   apiErrorMessage, compendiumApi, CompendiumCosmetics, CompendiumMe, CompendiumQuest,
   CompendiumSeasonRow, CompendiumTrophy, SeasonArchive, BetsOverview, BetOut, SeasonPrizeTeaser,
 } from "../../services/api";
+import { publishGas } from "../../v2/shellStore";
 import { useAuth } from "../../services/AuthContext";
 import { useDotaPlaying } from "../../services/dotaPresence";
 import { wsService } from "../../services/ws";
@@ -56,6 +57,7 @@ export function CompendiumScreen() {
   const load = useCallback(async () => {
     try {
       const res = await compendiumApi.me();
+      publishGas(res.data); // полоса газа в таб-баре нового интерфейса
       setData(res.data);
     } catch {
       /* держим прошлые данные; pull-to-refresh дотянет */
