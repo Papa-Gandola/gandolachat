@@ -16,6 +16,7 @@ import { AuthProvider } from "./src/services/AuthContext";
 import { registerCallForegroundRunner } from "./src/services/callForegroundService";
 import { installLogBuffer } from "./src/services/logBuffer";
 import { CallProvider } from "./src/services/CallContext";
+import { useUiLoaded } from "./src/services/ui";
 import { initWebPwa } from "./src/services/webPwa";
 import { ThemeProvider } from "./src/theme/ThemeProvider";
 
@@ -32,6 +33,9 @@ installLogBuffer();
 export default function App() {
   const [interLoaded] = useInter({ Inter_400Regular, Inter_500Medium });
   const [monoLoaded] = useMono({ JetBrainsMono_500Medium });
+  // Сохранённый режим интерфейса (классика / новый) — читаем до первого
+  // рендера, чтобы не мигнуть классикой
+  const uiLoaded = useUiLoaded();
 
   useEffect(() => {
     // Match the system surface so the status bar / nav bar match the dark
@@ -41,7 +45,7 @@ export default function App() {
     initWebPwa();
   }, []);
 
-  if (!interLoaded || !monoLoaded) return null;
+  if (!interLoaded || !monoLoaded || !uiLoaded) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

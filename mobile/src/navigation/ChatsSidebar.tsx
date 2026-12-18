@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { ChatsListPane, ChatOpenParams, ChatTarget } from "../screens/chats/ChatsListPane";
+import { useUi } from "../services/ui";
 import { useTheme } from "../theme";
+import { V2ChatsPane } from "../v2/V2ChatsPane";
 import { navigationRef } from "./navigationRef";
 
 export const SIDEBAR_WIDTH = 340;
@@ -14,6 +16,7 @@ export const SIDEBAR_WIDTH = 340;
 // (navigateToChat). Открытый чат подсвечивается по текущему маршруту.
 export function ChatsSidebar() {
   const theme = useTheme();
+  const ui = useUi();
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,12 +48,22 @@ export function ChatsSidebar() {
 
   return (
     <View style={{ width: SIDEBAR_WIDTH, borderRightWidth: 1, borderRightColor: theme.colors.border, backgroundColor: theme.colors.bg }}>
-      <ChatsListPane
-        activeChatId={activeChatId}
-        onOpenChat={(screen, params) => goChats(screen, params)}
-        onOpenSearch={() => goChats("Search")}
-        onOpenNewChat={() => goChats("NewChat")}
-      />
+      {ui === "v2" ? (
+        <V2ChatsPane
+          sidebar
+          activeChatId={activeChatId}
+          onOpenChat={(screen, params) => goChats(screen, params)}
+          onOpenSearch={() => goChats("Search")}
+          onOpenNewChat={() => goChats("NewChat")}
+        />
+      ) : (
+        <ChatsListPane
+          activeChatId={activeChatId}
+          onOpenChat={(screen, params) => goChats(screen, params)}
+          onOpenSearch={() => goChats("Search")}
+          onOpenNewChat={() => goChats("NewChat")}
+        />
+      )}
     </View>
   );
 }

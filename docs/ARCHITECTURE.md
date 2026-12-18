@@ -1680,6 +1680,51 @@ iOS-натива нет.
   по маршруту), справа табы; оба ребёнка с ключами — смена ширины не
   перемонтирует навигатор. На узком `ChatsList` = `ChatsListPane`, на
   широком — заглушка «выбери чат слева».
+- **Новый интерфейс (v2)** — редизайн по макету дизайнера «Gandola
+  Android v2» (`v2/android.jsx` из пакета 15.12), собирается экран за
+  экраном за тумблером, старые экраны не трогаются (как на десктопе).
+  `services/ui.ts`: режим `"classic" | "v2"` в `gandola.ui`
+  (secureStorage), `loadUi()` читается до первого рендера
+  (`useUiLoaded` в App.tsx — иначе мигнула бы классика), `useUi()`/
+  `setUi()`. Тумблер — `SettingsScreen` («Интерфейс», role=switch) и
+  строка «Новый интерфейс» в классическом MyProfile. Код `src/v2/`:
+  `theme.ts` (токены `V2Theme` двух шкурок — Lagoon = тема «Discord»,
+  Neo; порт десктопного `v2/theme.ts`, цвета те же), `classicTheme.ts`
+  (`lagoonClassicTheme`: при ui=v2 и теме «Discord» ThemeProvider
+  отдаёт классическую тему в палитре Lagoon — ещё не переехавшие экраны
+  (переписка, Гандолиум, покер, настройки) сидят в одной палитре с
+  оболочкой; Neo одна на обе версии), `iconPaths.ts` (КОПИЯ десктопного
+  `ICON_PATHS`, править оба) + `Icon.tsx` (разбор SVG-строк в
+  react-native-svg), `primitives.tsx` (V2Avatar/Nick с косметикой/Pill/
+  Chip/Btn/Bar/Corners/SectionLabel/Card), `shellStore.ts` (суммы
+  непрочитанных/упоминаний — публикует `useChats`; газ/уровень для
+  полосы таб-бара — публикует CompendiumScreen после `/compendium/me`,
+  таб-бар дотягивает сам при старте, по `_ws_open` и по `/quest_card`),
+  `V2TabBar.tsx` (Чаты с бейджем / ⛽ Гандолиум с полосой газа до
+  уровня / Я; `MainTabs` выбирает по `useUi`), `V2Header.tsx`,
+  `V2ChatsPane.tsx` + `V2ChatRow.tsx` (список чатов: шапка со своим
+  аватаром и «заявки · в сети», Заметки/Поиск/Новый чат, чипы Все /
+  Непрочит. / @ мне / Группы / ЛС, плашка заявок у админа с одобрить/
+  отклонить на месте, FAB; `ChatsListScreen` и `ChatsSidebar` выбирают
+  пане по `useUi`), `V2MeScreen.tsx` (карточка профиля: аватар, ник с
+  косметикой, титул, статус — правки шторкой `EditSheet`; плитки
+  уровень / газ / место (место — из `/compendium/season`); чипы «по
+  Steam» и «невидимка» (`dota_presence_visible`); строки «О себе», Dota
+  2 и Steam → `ProfileDota`, Уведомления (только PWA, Web Push шторкой),
+  Оформление → Settings, Напоминания → Заметки, Обновления, Пароль →
+  `ProfileSecurity`, Нашёл баг, Админка → Settings; Выйти),
+  `V2ProfileSubScreens.tsx` (классические `DotaSection`/`PasswordChange`,
+  экспортированы из MyProfileScreen). **Переписка**: `ChatScreen` один,
+  разметка ветвится по `useUi()`; `v2/chat/V2ChatHeader.tsx`,
+  `V2Bubble.tsx` (плотная лента, `first` в серии, косметика ника из
+  `members: UserOut[]`), `V2ChatBars.tsx` (LIVE-полоса, закреп, ответ/
+  правка, чипы упоминаний и вложений, уведомления записи, композер);
+  свёрнутый звонок в `CallContext` при v2 — LIVE-полоса. Карточки
+  маркеров пока классические. **Гандолиум**: `CompendiumScreen` при v2
+  рисует `v2/gandolium/` (`V2GShell` шапка+4 вкладки+Ёлка, `V2GQuests`,
+  `V2GSeason` с призом и архивом, `V2GBets` со шторкой ставки на общем
+  `useBetsLogic`, `V2GCollection` — трофеи/бинго/классическая
+  косметика). Уведомления с тихими часами — следующим PR.
 
 ### 9.4 Экраны (`src/screens/`)
 
@@ -1852,7 +1897,8 @@ iOS-натива нет.
 
 ### 9.7 Ключи хранилища
 
-`gandola.token`, `gandola.themeId`, `gandola.mutedChats`,
+`gandola.token`, `gandola.themeId`, `gandola.ui` (classic/v2),
+`gandola.mutedChats`,
 `gandola.draft.<chatId>`, `gandola.callVolumes`, `gandola.callSpeaker`,
 `gandola.changelogSeen`, `gandola.updateNag`, `gandola.updates.lastCheck`,
 `poker.oddsHelper`; плюс запланированные локальные уведомления

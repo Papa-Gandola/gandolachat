@@ -11,6 +11,7 @@ import { Section } from "../../components/Section";
 import { ProfileStackParamList } from "../../navigation/types";
 import { apiErrorMessage, authApi, chatApi } from "../../services/api";
 import { useAuth } from "../../services/AuthContext";
+import { setUi, useUi } from "../../services/ui";
 import { wsService } from "../../services/ws";
 import { useTheme, useThemeControls } from "../../theme";
 
@@ -21,6 +22,7 @@ export function SettingsScreen({ navigation }: Props) {
   const theme = useTheme();
   const { themeId, setThemeId } = useThemeControls();
   const { user } = useAuth();
+  const ui = useUi();
 
   return (
     <ScreenContainer>
@@ -53,6 +55,44 @@ export function SettingsScreen({ navigation }: Props) {
               onPress={() => setThemeId("discord")}
             />
           </View>
+          <Label variant="field">ИНТЕРФЕЙС</Label>
+          <Pressable
+            onPress={() => setUi(ui === "v2" ? "classic" : "v2")}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: ui === "v2" }}
+            accessibilityLabel="Новый интерфейс"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              padding: 12,
+              backgroundColor: theme.colors.bgElev,
+              borderWidth: 1,
+              borderColor: ui === "v2" ? theme.colors.accent : theme.colors.border,
+              borderRadius: theme.radius.md,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: theme.fonts.mono, fontSize: 13, fontWeight: "700", color: theme.colors.ink }}>
+                Новый интерфейс
+              </Text>
+              <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, color: theme.colors.inkDim, marginTop: 4, letterSpacing: 0.4 }}>
+                {ui === "v2" ? "список чатов, таб-бар и «Я» в новом виде" : "прежний вид, как раньше"}
+              </Text>
+            </View>
+            <View
+              style={{
+                width: 44,
+                height: 26,
+                borderRadius: theme.radius.sm === 0 ? 0 : 13,
+                padding: 3,
+                backgroundColor: ui === "v2" ? theme.colors.accent : theme.colors.borderStrong,
+                alignItems: ui === "v2" ? "flex-end" : "flex-start",
+              }}
+            >
+              <View style={{ width: 20, height: 20, borderRadius: theme.radius.sm === 0 ? 0 : 10, backgroundColor: ui === "v2" ? theme.colors.accentText : theme.colors.ink }} />
+            </View>
+          </Pressable>
         </View>
 
         {user?.is_admin ? <AdminTools theme={theme} /> : null}
