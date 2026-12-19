@@ -204,7 +204,20 @@ async def _bingo(db: AsyncSession, user_id: int, season: str) -> list[dict]:
     return cells
 
 
-def _quest_dict(q, done: bool = False, progress: tuple | None = None, season: str | None = None) -> dict:
+def _hero_detail(q, ctx, now) -> dict | None:
+    """`heroes` для задания с разрезом по героям (quests.Quest.heroes)."""
+    if q.heroes is None:
+        return None
+    try:
+        rows = q.heroes(ctx, now)
+    except Exception:
+        return None
+    from app.compendium.heroes import hero_detail
+    return hero_detail(rows, q.hero_pool)
+
+
+def _quest_dict(q, done: bool = False, progress: tuple | None = None, season: str | None = None,
+                ctx=None, now=None) -> dict:
     d = {
         # Название — с сезонной шкуркой (октябрь: хеллоуин), id/газ/предикат те же
         "id": q.id, "num": q.num, "name": quest_name(q, season), "desc": q.desc,
@@ -215,6 +228,10 @@ def _quest_dict(q, done: bool = False, progress: tuple | None = None, season: st
         d["progress"], d["target"] = progress
     if q.title:
         d["title"] = q.title
+    if ctx is not None and now is not None:
+        heroes = _hero_detail(q, ctx, now)
+        if heroes is not None:
+            d["heroes"] = heroes
     return d
 
 
@@ -237,11 +254,11 @@ async def my_compendium(
     daily_active = daily_rotation(today)
     weekly_active = weekly_rotation(this_week)
     daily = [
-        _quest_dict(BY_ID[qid], done=(qid, today) in keys, season=season)
+        _quest_dict(BY_ID[qid], done=(qid, today) in keys, season=season, ctx=ctx, now=now)
         for qid in daily_active
     ]
     weekly = [
-        _quest_dict(BY_ID[qid], done=(qid, this_week) in keys, season=season)
+        _quest_dict(BY_ID[qid], done=(qid, this_week) in keys, season=season, ctx=ctx, now=now)
         for qid in weekly_active
     ]
 
@@ -250,7 +267,7 @@ async def my_compendium(
     def _pool(pool_ids: list[str], active_ids: list[str], period_key: str) -> list[dict]:
         out = []
         for qid in sorted(pool_ids, key=lambda i: BY_ID[i].num):
-            d = _quest_dict(BY_ID[qid], done=(qid, period_key) in keys, season=season)
+            d = _quest_dict(BY_ID[qid], done=(qid, period_key) in keys, season=season, ctx=ctx, now=now)
             d["active"] = qid in active_ids
             out.append(d)
         return out
@@ -270,7 +287,7 @@ async def my_compendium(
                 prog = q.progress(ctx)
             except Exception:
                 prog = None
-        season_quests.append(_quest_dict(q, done=done, progress=prog, season=season))
+        season_quests.append(_quest_dict(q, done=done, progress=prog, season=season, ctx=ctx, now=now))
 
     team = [
         _quest_dict(q, done=(q.id, season) in keys, season=season)

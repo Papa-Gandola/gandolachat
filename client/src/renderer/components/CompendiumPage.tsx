@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { QuestHeroesChip, questWinsOnly } from "./QuestHeroes";
 import {
   UserOut, compendiumApi, CompendiumMe, CompendiumCosmetics, CompendiumQuest, CompendiumSeasonRow, CompendiumTrophy,
   SeasonArchive, BetsOverview, BetOut, SeasonPrizeTeaser, SeasonPrize, SeasonPrizeIn,
@@ -1262,6 +1263,7 @@ function QuestGroup({ isNeo, title, meta, quests, pool, blood, accent, xmas }: {
                 )}
               </div>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 1 }}>{q.desc}</div>
+              {q.heroes && <QuestHeroesChip heroes={q.heroes} winsOnly={questWinsOnly(q.desc)} isNeo={isNeo} font={isNeo ? "var(--font-mono)" : undefined} />}
               {typeof q.progress === "number" && typeof q.target === "number" && !q.done && (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 5 }}>
                   <div style={{ flex: 1, maxWidth: 220, height: 5, background: "var(--bg-tertiary)", borderRadius: isNeo ? 0 : 3, overflow: "hidden" }}>

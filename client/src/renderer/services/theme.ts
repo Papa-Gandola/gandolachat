@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
-export type Theme = "discord" | "neo";
+// «classic» (3.1.5) — третья тема: в новом интерфейсе Lagoon-раскладка в
+// цветах старого Discord; в классическом интерфейсе выглядит как «discord»
+export type Theme = "discord" | "neo" | "classic";
 export type NeoColors = { bg: string; accent: string };
 
 const STORAGE_KEY = "gandola-theme";
@@ -11,7 +13,7 @@ export const DEFAULT_NEO_COLORS: NeoColors = { bg: "#0a0a0a", accent: "#c6ff3d" 
 
 export function getTheme(): Theme {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === "neo" || saved === "discord") return saved;
+  if (saved === "neo" || saved === "discord" || saved === "classic") return saved;
   return "discord";
 }
 
@@ -97,7 +99,7 @@ export function resetNeoColors() {
 }
 
 export function applyTheme(theme: Theme) {
-  document.body.classList.remove("theme-discord", "theme-neo");
+  document.body.classList.remove("theme-discord", "theme-neo", "theme-classic");
   document.body.classList.add(`theme-${theme}`);
   localStorage.setItem(STORAGE_KEY, theme);
   // Reapply neo variables (or clear them for discord)

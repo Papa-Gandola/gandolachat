@@ -6,6 +6,7 @@ import { applyUi, useUi } from "../services/ui";
 import { wsService } from "../services/ws";
 import { filePreview, markerPreview } from "../services/markers";
 import { applyTheme, getTheme, Theme, useTheme, getNeoColors, saveNeoColors, resetNeoColors, DEFAULT_NEO_COLORS } from "../services/theme";
+import { FontPref, getFontPref, saveFontPref } from "../services/prefs";
 import Icon from "./Icon";
 import { PreviewText } from "./Emoji";
 import { XmasGarland } from "./XmasDecor";
@@ -43,6 +44,7 @@ export default function Sidebar({
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>(getTheme());
   const [neoColors, setNeoColors] = useState(getNeoColors());
+  const [fontPref, setFontPref] = useState<FontPref>(getFontPref());
   const theme = useTheme();
   const isNeo = theme === "neo";
   const mono = isNeo ? { fontFamily: "var(--font-mono)" } : {};
@@ -461,8 +463,21 @@ export default function Sidebar({
                   <div style={{ display: "flex", gap: 4 }}>
                     <button style={{ ...s.themeBtn, background: currentTheme === "discord" ? "var(--accent)" : "var(--bg-hover)", color: currentTheme === "discord" ? "var(--accent-text)" : "var(--text-muted)" }}
                       onClick={() => { applyTheme("discord"); setCurrentTheme("discord"); }}>Discord</button>
+                    <button style={{ ...s.themeBtn, background: currentTheme === "classic" ? "var(--accent)" : "var(--bg-hover)", color: currentTheme === "classic" ? "var(--accent-text)" : "var(--text-muted)" }}
+                      title="Discord Classic: в новом интерфейсе — раскладка Lagoon в цветах прежней темы"
+                      onClick={() => { applyTheme("classic"); setCurrentTheme("classic"); }}>Classic</button>
                     <button style={{ ...s.themeBtn, background: currentTheme === "neo" ? "var(--accent)" : "var(--bg-hover)", color: currentTheme === "neo" ? "var(--accent-text)" : "var(--text-muted)" }}
                       onClick={() => { applyTheme("neo"); setCurrentTheme("neo"); }}>Neo</button>
+                  </div>
+                </div>
+                {/* Шрифт: Inter из сборки или системный (3.1.5) */}
+                <div style={{ ...s.settingsMenuItem, display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "default", gap: 8 }}>
+                  <span>{mi("note")}Шрифт</span>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button style={{ ...s.themeBtn, background: fontPref === "inter" ? "var(--accent)" : "var(--bg-hover)", color: fontPref === "inter" ? "var(--accent-text)" : "var(--text-muted)" }}
+                      title="Inter и JetBrains Mono из сборки" onClick={() => { saveFontPref("inter"); setFontPref("inter"); }}>Inter</button>
+                    <button style={{ ...s.themeBtn, background: fontPref === "system" ? "var(--accent)" : "var(--bg-hover)", color: fontPref === "system" ? "var(--accent-text)" : "var(--text-muted)" }}
+                      title="Системный: Segoe UI и Consolas" onClick={() => { saveFontPref("system"); setFontPref("system"); }}>Системный</button>
                   </div>
                 </div>
                 {/* Новый интерфейс (бета): тумблер — выключен показывает прежний

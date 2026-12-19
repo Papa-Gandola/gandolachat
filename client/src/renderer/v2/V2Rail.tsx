@@ -88,8 +88,8 @@ export default function V2Rail({ t, mode, onMode, unreadTotal, gandolium, theme,
       })}
       <div style={{ flex: 1 }} />
       <button type="button" className="v2-rail-btn" style={quickBtn}
-              title={theme === "neo" ? "Тема: Neo → переключить на Lagoon" : "Тема: Lagoon → переключить на Neo"} aria-label="Сменить тему"
-              onClick={() => applyTheme(theme === "neo" ? "discord" : "neo")}>
+              title={`Тема: ${theme === "neo" ? "Neo" : theme === "classic" ? "Discord Classic" : "Lagoon"} → следующая`} aria-label="Сменить тему"
+              onClick={() => applyTheme(theme === "discord" ? "neo" : theme === "neo" ? "classic" : "discord")}>
         <Icon name="palette" size={16} style={{ verticalAlign: 0 }} />
       </button>
       <button type="button" className="v2-rail-btn" style={quickBtn} title="Вернуть прежний интерфейс" aria-label="Прежний интерфейс"

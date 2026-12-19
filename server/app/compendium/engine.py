@@ -149,6 +149,15 @@ class UserCtx:
         wk = self.week_key(m)
         return [r for r in self.all_rows if week_key_of(r.started_at) == wk]
 
+    # Срезы «на сейчас» (без катки-якоря) — для подсказки по героям в /me
+    def day_rows_at(self, dt: datetime) -> list:
+        dk = day_key_of(dt)
+        return [r for r in self.all_rows if day_key_of(r.started_at) == dk]
+
+    def week_rows_at(self, dt: datetime) -> list:
+        wk = week_key_of(dt)
+        return [r for r in self.all_rows if week_key_of(r.started_at) == wk]
+
     # --- стрики (по всей последовательности, границы сезона не рвут серию) ---
     def _rows_up_to(self, m) -> list:
         return [r for r in self.all_rows if r.started_at <= m.started_at]

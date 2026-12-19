@@ -1,5 +1,5 @@
 /* Discord-like dark theme (default) */
-:root, body.theme-discord {
+:root, body.theme-discord, body.theme-classic {
   --bg-primary: #36393f;
   --bg-secondary: #2f3136;
   --bg-tertiary: #202225;
@@ -39,8 +39,8 @@
      раньше не было, и все видели системные Arial/Consolas; с 2.3.23 шрифты
      лежат в сборке ради нового интерфейса (body.ui-v2, styles/v2.css), а
      старый вид не меняем. */
-  --font-sans: "Twemoji Gandola", sans-serif;
-  --font-mono: "Consolas", "Twemoji Gandola", monospace;
+  --font-sans: "Inter", "Twemoji Gandola", sans-serif;
+  --font-mono: "JetBrains Mono", "Consolas", "Twemoji Gandola", monospace;
 }
 
 /* Единый набор эмодзи (стиль «Б»): собранный из Twemoji COLRv1-шрифт,
@@ -121,8 +121,8 @@ body.theme-neo {
      раньше не было, и все видели системные Arial/Consolas; с 2.3.23 шрифты
      лежат в сборке ради нового интерфейса (body.ui-v2, styles/v2.css), а
      старый вид не меняем. */
-  --font-sans: "Twemoji Gandola", sans-serif;
-  --font-mono: "Consolas", "Twemoji Gandola", monospace;
+  --font-sans: "Inter", "Twemoji Gandola", sans-serif;
+  --font-mono: "JetBrains Mono", "Consolas", "Twemoji Gandola", monospace;
 }
 
 * {

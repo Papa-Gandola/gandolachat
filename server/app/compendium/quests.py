@@ -178,6 +178,12 @@ class Quest:
     special: Optional[str] = None          # rampage|fullstack — особая карточка + пуш
     title: Optional[str] = None            # титул позора/славы (для полки трофеев)
     retired: bool = False                  # снято с ротаций, но живёт в BY_ID ради полок
+    # Подсказка «на каких героях уже сыграл» (хозяин 18.12): fn(ctx, now) ->
+    # катки, которые задание считает (текущий период), hero_pool — герои
+    # пула, если задание про конкретных героев. /me отдаёт `heroes`
+    # (engine.heroes.hero_detail), клиенты раскрывают список по клику.
+    heroes: Optional[Callable] = None
+    hero_pool: Optional[frozenset] = None
 
 
 QUESTS: list[Quest] = [
@@ -224,7 +230,8 @@ QUESTS: list[Quest] = [
     Quest("w19", 19, "weekly", "Пятидневка", "Сыграй в 5 разных дней недели", 60,
           check=lambda m, ctx: len({ctx.day_key(r) for r in ctx.week_rows(m)}) >= 5),
     Quest("w20", 20, "weekly", "Гроссмейстер пула", "Победы на 5 разных героях за неделю", 70,
-          check=lambda m, ctx: len({r.hero_id for r in ctx.week_rows(m) if r.is_win}) >= 5),
+          check=lambda m, ctx: len({r.hero_id for r in ctx.week_rows(m) if r.is_win}) >= 5,
+          heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if r.is_win]),
     Quest("w21", 21, "weekly", "Мясник", "Трипл-килл или лучше", 60,
           needs_parse=True, check=lambda m, ctx: m.multi_kill_max >= 3),
     Quest("w22", 22, "weekly", "Доминатор", "Серия из 8+ убийств без смерти", 70,
@@ -255,7 +262,8 @@ QUESTS: list[Quest] = [
     Quest("s32", 32, "season", "Двадцаточка", "20 побед за сезон", 250,
           progress=lambda ctx: (sum(1 for r in ctx.rows if r.is_win), 20)),
     Quest("s33", 33, "season", "Коллекционер", "Победы на 12 разных героях за сезон", 200,
-          progress=lambda ctx: (len({r.hero_id for r in ctx.rows if r.is_win}), 12)),
+          progress=lambda ctx: (len({r.hero_id for r in ctx.rows if r.is_win}), 12),
+          heroes=lambda ctx, now: [r for r in ctx.rows if r.is_win]),
     Quest("s34", 34, "season", "Универсал", "Победы на коре, на миде и на саппорте за сезон", 300,
           needs_parse=True,
           progress=lambda ctx: (
@@ -410,7 +418,9 @@ QUESTS: list[Quest] = [
 
     # ================= МАРАФОНЫ СЕЗОНА (91–94) =================
     Quest("s91", 91, "season", "Ваня Виверна", "10 каток на Winter Wyvern за сезон", 200, title="Виверна",
-          progress=lambda ctx: (sum(1 for r in ctx.rows if r.hero_id == HERO_WINTER_WYVERN), 10)),
+          progress=lambda ctx: (sum(1 for r in ctx.rows if r.hero_id == HERO_WINTER_WYVERN), 10),
+          heroes=lambda ctx, now: [r for r in ctx.rows if r.hero_id == HERO_WINTER_WYVERN],
+          hero_pool=frozenset({HERO_WINTER_WYVERN})),
     # s92/s93 — хеллоуинские, с ноября 2026 retired (вместо них s114/s115)
     Quest("s92", 92, "season", "Тыквенный марафон", "13 побед на нежити за сезон", 250, retired=True,
           progress=lambda ctx: (sum(1 for r in ctx.rows if r.is_win and is_undead(r)), 13)),
@@ -521,15 +531,18 @@ QUESTS: list[Quest] = [
 
     # ================= ЕЖЕДНЕВКИ (120–121) =================
     Quest("d120", 120, "daily", "Снеговик", "Победа на зимнем герое (CM, Wyvern, Lich, AA, Tusk, Drow, Jakiro…)", 20,
-          check=lambda m, ctx: m.is_win and is_winter(m)),
+          check=lambda m, ctx: m.is_win and is_winter(m),
+          heroes=lambda ctx, now: [r for r in ctx.day_rows_at(now) if is_winter(r)], hero_pool=WINTER_HEROES),
     Quest("d121", 121, "daily", "Дед Мороз", "Раздал подарки: 25+ ассистов за игру", 25,
           check=lambda m, ctx: m.assists >= 25),
 
     # ================= ЕЖЕНЕДЕЛЬКИ (122–124) =================
     Quest("w122", 122, "weekly", "Ёлка во всю стену", "Победы на 7 разных героях за неделю", 80,
-          check=lambda m, ctx: len({r.hero_id for r in ctx.week_rows(m) if r.is_win}) >= 7),
+          check=lambda m, ctx: len({r.hero_id for r in ctx.week_rows(m) if r.is_win}) >= 7,
+          heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if r.is_win]),
     Quest("w123", 123, "weekly", "Метель", "3 победы на зимних героях за неделю", 70,
-          check=lambda m, ctx: sum(1 for r in ctx.week_rows(m) if r.is_win and is_winter(r)) >= 3),
+          check=lambda m, ctx: sum(1 for r in ctx.week_rows(m) if r.is_win and is_winter(r)) >= 3,
+          heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if is_winter(r)], hero_pool=WINTER_HEROES),
     Quest("w124", 124, "weekly", "Санта-Клаус", "Раздал подарки и не попался: 15+ ассистов и 0 смертей", 70,
           check=lambda m, ctx: m.assists >= 15 and m.deaths == 0),
 
@@ -537,7 +550,8 @@ QUESTS: list[Quest] = [
     Quest("s125", 125, "season", "Адвент-календарь", "Сыграй хотя бы одну катку в 24 разных дня декабря", 250,
           progress=lambda ctx: (len({ctx.day_key(r) for r in ctx.rows}), 24)),
     Quest("s126", 126, "season", "Снежная зима", "12 побед на зимних героях за сезон", 250,
-          progress=lambda ctx: (sum(1 for r in ctx.rows if r.is_win and is_winter(r)), 12)),
+          progress=lambda ctx: (sum(1 for r in ctx.rows if r.is_win and is_winter(r)), 12),
+          heroes=lambda ctx, now: [r for r in ctx.rows if r.is_win and is_winter(r)], hero_pool=WINTER_HEROES),
 
     # ================= ПАСХАЛКИ (127–130) =================
     Quest("x127", 127, "secret", "Сочельник", "Победа 24 декабря", 66,
