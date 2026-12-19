@@ -17,12 +17,14 @@ import "@fontsource/jetbrains-mono/700.css";
 import "./styles/v2.css";
 import { initTheme } from "./services/theme";
 import { initUi } from "./services/ui";
+import { applyFont } from "./services/prefs";
 import { installLogBuffer } from "./services/logbuffer";
 
 // Буфер логов для «Нашёл баг» — раньше всего остального, чтобы поймать ранние падения
 installLogBuffer();
 initTheme();
 initUi();
+applyFont();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

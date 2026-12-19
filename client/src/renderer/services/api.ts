@@ -174,6 +174,14 @@ export interface CompendiumQuest {
   target?: number;
   title?: string;
   active?: boolean; // для элементов *_pool: в сегодняшней/этой недели ротации
+  // Задания про героев: на ком уже сыграл (в периоде задания) и пул героев
+  heroes?: QuestHeroes;
+}
+
+export interface QuestHero { id: number; name: string; games: number; wins: number }
+export interface QuestHeroes {
+  played: QuestHero[];
+  pool?: { id: number; name: string }[];
 }
 
 export interface CompendiumTrophy {

@@ -44,7 +44,7 @@ export default function V2Auth({ onLogin }: { onLogin: (token: string, user: any
   const showPending = !!a.pending;
 
   return (
-    <div data-v2-auth style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: t.id === "neo" ? "#040404" : "#070b14", color: t.text, fontFamily: t.ui, position: "relative", overflow: "hidden" }}>
+    <div data-v2-auth style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: t.id === "neo" ? "#040404" : t.id === "classic" ? "#202225" : "#070b14", color: t.text, fontFamily: t.ui, position: "relative", overflow: "hidden" }}>
       {/* Тонкая полоса сверху — за неё окно можно таскать, справа закрыть */}
       <div style={{ height: 32, display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "0 8px", WebkitAppRegion: "drag" } as React.CSSProperties}>
         <button

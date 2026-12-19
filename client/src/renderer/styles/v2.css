@@ -78,3 +78,11 @@ body.ui-v2.theme-discord {
 @keyframes v2-typing { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
 .v2-typing-dot { display: inline-block; animation: v2-typing 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .v2-typing-dot { animation: none; } }
+
+/* Шрифт интерфейса — настройка «Системный» (services/prefs.ts, класс на
+   body): вместо Inter / JetBrains Mono из сборки — Segoe UI / Consolas.
+   Действует в обоих интерфейсах, поэтому и для body.ui-v2. */
+body.font-system, body.ui-v2.font-system {
+  --font-sans: system-ui, "Segoe UI", "Twemoji Gandola", sans-serif;
+  --font-mono: "Consolas", "Twemoji Gandola", monospace;
+}

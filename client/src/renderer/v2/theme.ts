@@ -13,7 +13,7 @@ export type V2Radii = {
 };
 
 export type V2Theme = {
-  id: "lagoon" | "neo";
+  id: "lagoon" | "neo" | "classic";
   name: string;
   mono: boolean;   // интерфейсные подписи моноширинным
   decor: boolean;  // сканлайны, скобки, свечение
@@ -45,6 +45,25 @@ const LAGOON: V2Theme = {
   danger: "#ff6b8a", success: "#3ddc84", warning: "#ffb84d", info: "#5cc8ff",
   gas: "#ffb84d", gold: "#ffd166",
   mine: "#2f6fe0", mineInk: "#ffffff",
+  ui: V2_SANS, monoFont: V2_MONO,
+  r: { xs: 4, sm: 6, md: 10, lg: 14, xl: 18, pill: 999, bubble: 16, avatar: "50%", avatarGroup: 10 },
+  shadow: "0 12px 32px rgba(0,0,0,0.45)",
+  glow: (c) => `0 0 0 1px ${c}33`,
+};
+
+// Classic (3.1.5, хозяин 18.12): раскладка и радиусы Lagoon, цвета старого
+// Discord — те, в которых приложение выглядело до редизайна.
+const CLASSIC: V2Theme = {
+  id: "classic", name: "Discord Classic", mono: false, decor: false,
+  bg: "#36393f", bgSidebar: "#2f3136", bgHeader: "#202225", bgPanel: "#2f3136",
+  bgRail: "#202225", bgHover: "rgba(255,255,255,0.05)", bgActive: "rgba(79,84,92,0.48)",
+  bgInput: "#40444b", bgCard: "#2f3136", bgElevated: "#3a3d44",
+  border: "rgba(255,255,255,0.06)", borderStrong: "rgba(255,255,255,0.12)",
+  text: "#dcddde", textDim: "#b9bbbe", textMuted: "#72767d",
+  accent: "#5865f2", accentInk: "#ffffff", accentSoft: "rgba(88,101,242,0.18)",
+  danger: "#ed4245", success: "#3ba55d", warning: "#faa61a", info: "#00b0f4",
+  gas: "#faa61a", gold: "#ffd166",
+  mine: "#5865f2", mineInk: "#ffffff",
   ui: V2_SANS, monoFont: V2_MONO,
   r: { xs: 4, sm: 6, md: 10, lg: 14, xl: 18, pill: 999, bubble: 16, avatar: "50%", avatarGroup: 10 },
   shadow: "0 12px 32px rgba(0,0,0,0.45)",
@@ -91,6 +110,7 @@ export function v2Theme(theme: Theme): V2Theme {
     const c = getNeoColors();
     return neoTheme(c.bg, c.accent);
   }
+  if (theme === "classic") return CLASSIC;
   return LAGOON;
 }
 

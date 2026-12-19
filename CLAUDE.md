@@ -617,6 +617,21 @@ print-логи видны в `docker compose logs` с опозданием (не
   рисуют знак сами (`gas < 0 ? "" : "+"`). Нежить `UNDEAD_HEROES`
   (21 герой, список утверждён), ночь `_night` 0–6 МСК, `_halloween_night`
   31.10 после 18:00 (x102).
+- `heroes.py` — **«на каких героях уже сыграл»** (хозяин 18.12, десктоп
+  3.1.5): `HERO_NAMES` id → имя (статика, незнакомый id — «#id»),
+  `hero_detail(rows, pool)` → `{played: [{id,name,games,wins}], pool?}`.
+  У `Quest` поля `heroes=fn(ctx, now) -> катки, которые задание считает в
+  ТЕКУЩЕМ периоде` и `hero_pool` (герои пула): w20/w122 (победы на разных за
+  неделю), w123 (зимние за неделю), s33 (разные за сезон), s91 (Wyvern),
+  s126 (победы на зимних за сезон), d120 (зимний сегодня); для срезов «на
+  сейчас» в UserCtx добавлены `day_rows_at(dt)`/`week_rows_at(dt)`. `/me`
+  кладёт `heroes` в ежедневки/недельные/пулы/марафоны (`_quest_dict(ctx=,
+  now=)`). Клиенты: десктоп `components/QuestHeroes.tsx` — чип «🧙 герои:
+  N из M» / «героев: N» под описанием (классика и v2), по клику панель: пул
+  с галочками у сыгранных и «побед/каток», либо список сыгранных;
+  `questWinsOnly(desc)` — задания про «победы» считают только победы.
+  Мобилка пока не показывает (поле уже приходит). Тест: scratchpad
+  `test_quest_heroes.py` (10), `pw/desktop_polish.js`.
 - `themes.py` (бывш. halloween.py) — **сезонные темы**: `theme_for(season)`
   по `THEME_BY_MONTH` — 10 → "halloween", 11 → "nonut" («Недрочабрь»,
   хозяин 31.10), 12 → "xmas" («Рождество», хозяин 01.12), каждый год
@@ -1130,6 +1145,30 @@ print-логи видны в `docker compose logs` с опозданием (не
   пользователя открывает настройки, «Выйти» → экран входа v2; тестовая
   заявка `zayavka_*` снимается через reject-user); `pw/shell_v2.js`
   обновлён под оверлей.
+- **3.1.5 (хозяин 18.12)**: (1) чип героев у заданий — см. heroes.py;
+  (2) **шрифт**: в 2.3.23 классические стеки `--font-sans/--font-mono`
+  нарочно остались без Inter/JetBrains Mono — но у хозяина Inter стоял в
+  системе, и старый интерфейс у него был именно в Inter → «шрифт слетел».
+  Вернул Inter/JetBrains Mono в классические стеки (теперь из сборки, у
+  всех одинаково) и добавил настройку `gandola-font` (`services/prefs.ts`
+  `getFontPref/saveFontPref/applyFont`, класс `body.font-system` →
+  system-ui/Segoe UI + Consolas, правило в конце v2.css для обоих UI;
+  `applyFont()` в index.tsx): классика — кнопки Inter/Системный в меню
+  шестерёнки, v2 — «Оформление → Шрифт»; (3) **третья тема `classic`
+  («Discord Classic»)**: `Theme = "discord" | "neo" | "classic"`; в
+  классическом UI = те же переменные, что `theme-discord` (селектор
+  `:root, body.theme-discord, body.theme-classic`), в v2 — токены `CLASSIC`
+  в `v2/theme.ts` (раскладка/радиусы Lagoon, цвета старого Discord:
+  #36393f/#2f3136/#202225, акцент #5865f2), классические переменные НЕ
+  переопределяются (v2.css трогает только `.theme-discord`), фон экрана
+  входа #202225; карточка в «Оформлении», кнопка «Classic» в сайдбаре,
+  rail переключает по кругу discord → neo → classic. Проверка: scratchpad
+  `pw/desktop_polish.js` (16: Inter в классике, чип и панель героев в обоих
+  Гандолиумах, пул с Winter Wyvern, системный шрифт из меню и из настроек
+  с персистом, тема classic в v2 — `--bg-primary` #36393f и rail #202225,
+  три карточки тем, возврат в Lagoon). Заставка в тестах: флаг
+  `gandolium.introOff` обязан нести РЕАЛЬНЫЙ `intro_version` (берём из
+  `/api/compendium/me`), иначе ролик перекрывает клики.
 - `src/main/main.ts|preload.ts` — frameless окно, IPC (minimize/maximize/
   hide/quit/openExternal). В браузере всё через `window.electron?.` гарды.
 - `services/api.ts` — axios + ВСЕ типы. `BASE_URL = VITE_API_URL ||

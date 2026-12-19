@@ -759,6 +759,14 @@ API — `server/app/api/compendium.py`, клиент OpenDota —
 
 ### 7.2 Каталог заданий (`quests.py`)
 
+**Герои у заданий (3.1.5)**: `compendium/heroes.py` — `HERO_NAMES` (id →
+имя, статика), `hero_detail(rows, pool)` → `{played: [{id, name, games,
+wins}], pool?: [{id, name}]}`. У `Quest` поля `heroes(ctx, now)` (катки,
+которые задание считает в текущем периоде) и `hero_pool`; `UserCtx` для
+этого умеет `day_rows_at(dt)` / `week_rows_at(dt)`. `/me` отдаёт `heroes`
+у заданий про героев (w20, w122, w123, s33, s91, s126, d120). Десктоп:
+`components/QuestHeroes.tsx` — чип и панель в обоих Гандолиумах.
+
 Класс `Quest`: `id, num, category, name, desc, gas, needs_parse,
 check(m, ctx) -> bool, progress(ctx) -> (current, target),
 team_check(tc) -> bool, repeat = "period", special, title, retired`.
@@ -1276,6 +1284,13 @@ axios, simple-peer 9 (WebRTC), electron-updater 6, qrcode. Версия в
 шапка и окно «Что нового».
 
 ### 8.0 Два интерфейса: классический и v2
+
+Темы (`services/theme.ts`): `discord` (в v2 — Lagoon), `classic` (3.1.5,
+«Discord Classic»: в v2 раскладка Lagoon в цветах прежней темы, токены
+`CLASSIC` в `v2/theme.ts`; в классическом UI равна `discord`), `neo`.
+Шрифт (`services/prefs.ts`, ключ `gandola-font`): `inter` (Inter +
+JetBrains Mono из сборки, дефолт; с 3.1.5 и в классических стеках) или
+`system` (класс `body.font-system` → Segoe UI / Consolas).
 
 С 2.3.23 рендерер умеет два интерфейса, переключатель — «Новый
 интерфейс» в меню настроек (`services/ui.ts`, localStorage `gandola-ui`,

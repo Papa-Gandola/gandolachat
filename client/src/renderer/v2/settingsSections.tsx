@@ -4,6 +4,7 @@ import { ChatOut } from "../services/api";
 import { V2Theme } from "./theme";
 import { Btn, Kbd, Pill } from "./primitives";
 import { applyTheme, Theme, getNeoColors, saveNeoColors, resetNeoColors, DEFAULT_NEO_COLORS } from "../services/theme";
+import { FontPref, getFontPref, saveFontPref } from "../services/prefs";
 import { applyUi } from "../services/ui";
 import { getNotifyPrefs, saveNotifyPrefs, getDevicePrefs, saveDevicePrefs, usePrefsVersion } from "../services/prefs";
 import { useBugReport } from "../components/useProfileLogic";
@@ -64,13 +65,19 @@ export function LookSection({ t, theme }: { t: V2Theme; theme: Theme }) {
   const [neo, setNeo] = useState(getNeoColors());
   const themes: Array<{ id: Theme; name: string; sub: string; swatch: string[] }> = [
     { id: "discord", name: "Midnight Lagoon", sub: "тёмно-синий, мягкие углы, Inter", swatch: ["#0c1220", "#0f172b", "#5cc8ff", "#2f6fe0"] },
+    { id: "classic", name: "Discord Classic", sub: "та же раскладка, цвета прежней темы", swatch: ["#36393f", "#2f3136", "#5865f2", "#3ba55d"] },
     { id: "neo", name: "Neo Venezia", sub: "чёрный, острые углы, моноширинный, сканлайны", swatch: [neo.bg, "#161616", neo.accent, "#ff3d6b"] },
+  ];
+  const [font, setFont] = useState<FontPref>(getFontPref());
+  const fonts: Array<{ id: FontPref; name: string; sub: string }> = [
+    { id: "inter", name: "Inter · JetBrains Mono", sub: "шрифты из сборки, одинаково у всех" },
+    { id: "system", name: "Системный", sub: "Segoe UI · Consolas — как было до обновления, если Inter в системе не стоял" },
   ];
   return (
     <div style={{ maxWidth: 560 }}>
       <H2 t={t}>Оформление</H2>
       <Label t={t}>Тема</Label>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 18 }}>
         {themes.map((th) => {
           const active = theme === th.id;
           return (
@@ -80,6 +87,18 @@ export function LookSection({ t, theme }: { t: V2Theme; theme: Theme }) {
               </div>
               <div style={{ fontSize: 13, fontWeight: 650 }}>{th.name}{active && <span style={{ marginLeft: 8, fontSize: 10, color: t.accent, fontFamily: t.monoFont }}>ВЫБРАНА</span>}</div>
               <Hint t={t}>{th.sub}</Hint>
+            </button>
+          );
+        })}
+      </div>
+      <Label t={t}>Шрифт</Label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+        {fonts.map((f) => {
+          const active = font === f.id;
+          return (
+            <button key={f.id} type="button" aria-pressed={active} aria-label={`Шрифт: ${f.name}`} onClick={() => { saveFontPref(f.id); setFont(f.id); }} style={{ textAlign: "left", padding: 12, borderRadius: t.r.lg, cursor: "pointer", background: active ? t.accentSoft : t.bgCard, border: `1px solid ${active ? t.accent : t.border}`, color: t.text, fontFamily: f.id === "system" ? "system-ui, 'Segoe UI', sans-serif" : "Inter, sans-serif" }}>
+              <div style={{ fontSize: 13, fontWeight: 650 }}>{f.name}{active && <span style={{ marginLeft: 8, fontSize: 10, color: t.accent, fontFamily: t.monoFont }}>ВЫБРАН</span>}</div>
+              <Hint t={t}>{f.sub}</Hint>
             </button>
           );
         })}

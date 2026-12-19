@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { QuestHeroesChip, questWinsOnly } from "../components/QuestHeroes";
 import { UserOut, CompendiumQuest, CompendiumTrophy, SeasonPrizeTeaser, compendiumApi, BetOut, CompendiumSeasonRow } from "../services/api";
 import { useCompendiumLogic, useBetsLogic, BET_MARKETS, seasonName, fmtLeft, GOLD } from "../components/useCompendiumLogic";
 import { CosmeticsTab, PrizePoolModal, TrophyChip } from "../components/CompendiumPage";
@@ -84,6 +85,7 @@ function Task({ t, q, compact, blood, inactive }: { t: V2Theme; q: CompendiumQue
           {inactive && <span style={{ fontSize: 9.5, color: t.textMuted, fontFamily: t.monoFont }}>не в ротации</span>}
         </div>
         {!compact && <div style={{ fontSize: 11, color: t.textDim, fontFamily: t.ui, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={q.desc}>{q.desc}</div>}
+        {q.heroes && <QuestHeroesChip heroes={q.heroes} winsOnly={questWinsOnly(q.desc)} isNeo={t.mono} accent={t.accent} muted={t.textMuted} border={t.border} bg={t.bgHeader} text={t.text} font={t.ui} />}
         {hasProgress && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
             <Bar t={t} value={q.progress!} max={q.target!} color={color} height={4} style={{ flex: 1 }} />
