@@ -504,7 +504,10 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                   ) : (
                     <div style={{ width: 40 }} />
                   ))}
-                  <div style={{ ...s.msgContent, flex: "0 1 auto", ...(isNeo ? neoBubble : discordBubble), ...(isPending ? { opacity: 0.7 } : {}) }}>
+                  <div style={{ ...s.msgContent, flex: "0 1 auto", ...(isNeo ? neoBubble : discordBubble),
+                    // Кружок без подписи — без пузыря (как в Telegram): прозрачно, без рамки и отступов
+                    ...(isCircleName(msg.file_name) && !msg.content ? { background: "transparent", border: "none", padding: 0, color: "var(--text-primary)" } : {}),
+                    ...(isPending ? { opacity: 0.7 } : {}) }}>
                     {!isGrouped && (
                       <div style={s.msgMeta}>
                         <span

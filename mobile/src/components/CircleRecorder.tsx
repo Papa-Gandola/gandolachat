@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { CircleCamera, CircleCameraHandle, CircleFile } from "./CircleCamera";
+import { CircleCamera, CircleCameraHandle, CircleFacing, CircleFile } from "./CircleCamera";
+import { Icon } from "../v2/Icon";
 import { useTheme } from "../theme";
 
 // Шторка записи кружка (хозяин 22.12): круглое живое превью с фронталки,
@@ -34,6 +35,8 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(0);
+  // Фронталка по умолчанию, основная — по 🔄 (хозяин 22.12); на время записи не меняем
+  const [facing, setFacing] = useState<CircleFacing>("front");
 
   // Сброс при каждом открытии
   useEffect(() => {
@@ -98,6 +101,7 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
               ref={camRef}
               size={SIZE}
               maxSec={CIRCLE_MAX_SEC}
+              facing={facing}
               onReady={() => setReady(true)}
               onFinished={finished}
               onError={(m) => {
@@ -179,7 +183,15 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
               <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.danger }} />
             )}
           </Pressable>
-          <View style={{ width: 52 }} />
+          <Pressable
+            onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))}
+            disabled={recording || !ready}
+            accessibilityRole="button"
+            accessibilityLabel={facing === "front" ? "Переключить на основную камеру" : "Переключить на фронтальную камеру"}
+            style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center", opacity: recording || !ready ? 0.35 : 1 }}
+          >
+            <Icon name="flip" size={22} color="#fff" />
+          </Pressable>
         </View>
       </View>
     </Modal>

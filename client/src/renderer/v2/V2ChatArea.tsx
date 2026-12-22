@@ -147,8 +147,10 @@ export default function V2ChatArea(props: Props) {
     const mine = msg.sender_id === currentUser.id;
     const senderMember = chat.members.find((m) => m.id === msg.sender_id);
     const pending = msg.id < 0;
-    const ink = mine ? t.mineInk : t.text;
-    const dim = mine ? t.mineInk + "99" : t.textMuted;
+    // Кружок без подписи рисуется без пузыря — текст и время обычным цветом
+    const bareCircle = isCircleName(msg.file_name) && !msg.content;
+    const ink = mine && !bareCircle ? t.mineInk : t.text;
+    const dim = mine && !bareCircle ? t.mineInk + "99" : t.textMuted;
     const list = reactions.get(msg.id) || [];
     const counts = list.reduce((acc: Record<string, number>, r) => { acc[r.emoji] = (acc[r.emoji] || 0) + 1; return acc; }, {});
     const pinned = pins.some((pn) => pn.message_id === msg.id);
@@ -215,6 +217,8 @@ export default function V2ChatArea(props: Props) {
             ...bubbleStyle(senderMember),
             fontSize: 13.5, lineHeight: 1.45, fontFamily: "var(--font-sans)", position: "relative",
             boxShadow: t.decor && mine ? t.glow(t.mine) : undefined,
+            // Кружок без подписи — без пузыря (как в Telegram)
+            ...(bareCircle ? { padding: 0, background: "transparent", border: "none", boxShadow: "none" } : {}),
             opacity: pending ? 0.7 : 1,
           }}>
             {msg.reply_to_id && msg.reply_to_username && (

@@ -14,6 +14,8 @@ interface Props {
   onPressImage?: () => void;
   // Custom media rendered above the text (e.g. a voice-message player).
   media?: ReactNode;
+  /** Кружок без подписи — без пузыря: прозрачно, без рамки и отступов */
+  bare?: boolean;
   // Quoted message this one is replying to.
   reply?: { author: string; text: string } | null;
   // Show the "edited" marker next to the timestamp.
@@ -26,7 +28,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage, media, reply, edited, senderName, mentionNames, highlight, children }: Props) {
+export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage, media, bare = false, reply, edited, senderName, mentionNames, highlight, children }: Props) {
   const theme = useTheme();
   return (
     <View
@@ -41,10 +43,10 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
       <View
         style={{
           maxWidth: "78%",
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          backgroundColor: mine ? theme.colors.bubbleMine : theme.colors.bubbleOther,
-          borderWidth: mine ? 0 : 1,
+          paddingHorizontal: bare ? 0 : 12,
+          paddingVertical: bare ? 0 : 8,
+          backgroundColor: bare ? "transparent" : mine ? theme.colors.bubbleMine : theme.colors.bubbleOther,
+          borderWidth: mine || bare ? 0 : 1,
           borderColor: theme.colors.border,
           borderRadius: theme.radius.bubble,
           borderTopLeftRadius: mine ? theme.radius.bubble : 6,
@@ -140,7 +142,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
                   fontFamily: theme.fonts.mono,
                   fontSize: 10,
                   fontStyle: "italic",
-                  color: mine ? "rgba(10,10,10,0.55)" : theme.colors.inkMuted,
+                  color: mine && !bare ? "rgba(10,10,10,0.55)" : theme.colors.inkMuted,
                 }}
               >
                 ред.
@@ -150,7 +152,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
               style={{
                 fontFamily: theme.fonts.mono,
                 fontSize: 10,
-                color: mine ? "rgba(10,10,10,0.55)" : theme.colors.inkMuted,
+                color: mine && !bare ? "rgba(10,10,10,0.55)" : theme.colors.inkMuted,
               }}
             >
               {ts}

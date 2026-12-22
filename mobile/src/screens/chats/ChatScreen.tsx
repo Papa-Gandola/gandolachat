@@ -1140,6 +1140,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 highlight={!mine && Array.isArray(m.mentions) && user != null && m.mentions.includes(user.id)}
                 text={text}
                 imageUri={img}
+                bare={!!circle && !text}
                 media={
                   circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
@@ -1176,6 +1177,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 highlight={!mine && Array.isArray(m.mentions) && user != null && m.mentions.includes(user.id)}
                 text={text}
                 imageUri={img}
+                bare={!!circle && !text}
                 media={
                   circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
