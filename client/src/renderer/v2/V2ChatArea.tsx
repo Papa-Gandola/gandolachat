@@ -147,8 +147,10 @@ export default function V2ChatArea(props: Props) {
     const mine = msg.sender_id === currentUser.id;
     const senderMember = chat.members.find((m) => m.id === msg.sender_id);
     const pending = msg.id < 0;
-    const ink = mine ? t.mineInk : t.text;
-    const dim = mine ? t.mineInk + "99" : t.textMuted;
+    // Кружок без подписи рисуется без пузыря — текст и время обычным цветом
+    const bareCircle = isCircleName(msg.file_name) && !msg.content;
+    const ink = mine && !bareCircle ? t.mineInk : t.text;
+    const dim = mine && !bareCircle ? t.mineInk + "99" : t.textMuted;
     const list = reactions.get(msg.id) || [];
     const counts = list.reduce((acc: Record<string, number>, r) => { acc[r.emoji] = (acc[r.emoji] || 0) + 1; return acc; }, {});
     const pinned = pins.some((pn) => pn.message_id === msg.id);
@@ -215,13 +217,15 @@ export default function V2ChatArea(props: Props) {
             ...bubbleStyle(senderMember),
             fontSize: 13.5, lineHeight: 1.45, fontFamily: "var(--font-sans)", position: "relative",
             boxShadow: t.decor && mine ? t.glow(t.mine) : undefined,
+            // Кружок без подписи — без пузыря (как в Telegram)
+            ...(bareCircle ? { padding: 0, background: "transparent", border: "none", boxShadow: "none" } : {}),
             opacity: pending ? 0.7 : 1,
           }}>
             {msg.reply_to_id && msg.reply_to_username && (
               <div onClick={(e) => { e.stopPropagation(); scrollToMessage(msg.reply_to_id!); }} title="Перейти к сообщению"
-                   style={{ display: "flex", gap: 8, padding: "4px 8px", marginBottom: 6, borderRadius: t.r.sm, cursor: "pointer", background: mine ? "rgba(0,0,0,0.18)" : t.bgHeader, borderLeft: `2px solid ${mine ? t.mineInk : t.accent}` }}>
+                   style={{ display: "flex", gap: 8, padding: "4px 8px", marginBottom: 6, borderRadius: t.r.sm, cursor: "pointer", background: mine && !bareCircle ? "rgba(0,0,0,0.18)" : t.bgHeader, borderLeft: `2px solid ${mine && !bareCircle ? t.mineInk : t.accent}` }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ ...ui, fontSize: 10.5, fontWeight: 700, color: mine ? t.mineInk : t.accent }}>{msg.reply_to_username}</div>
+                  <div style={{ ...ui, fontSize: 10.5, fontWeight: 700, color: mine && !bareCircle ? t.mineInk : t.accent }}>{msg.reply_to_username}</div>
                   <div style={{ ...ui, fontSize: 11.5, color: mine ? t.mineInk + "cc" : t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{msg.reply_to_content ? <FormattedText text={markerPreview(msg.reply_to_content) ?? msg.reply_to_content} staticSpoiler /> : "…"}</div>
                 </div>
               </div>
@@ -294,9 +298,15 @@ export default function V2ChatArea(props: Props) {
   }
 
   // ── Лента: разделители дат + группировка по автору ──────────────
+  // Каждый день — свой блок: sticky-разделитель липнет в пределах СВОЕГО дня и
+  // уезжает вместе с ним, а следующий встаёт на его место. В плоском списке
+  // все разделители липли к top:0 разом и накладывались друг на друга — края
+  // длинной даты («── 06.12.2026 ──») торчали из-под короткого «── ВЧЕРА ──»
+  // (баг хозяина 22.12).
   const feed: React.ReactNode[] = [];
   grouped.forEach((group) => {
-    feed.push(
+    const day: React.ReactNode[] = [];
+    day.push(
       <div key={`d-${group.date}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: `10px ${padX}px 6px`, position: "sticky", top: 0, zIndex: 2 }}>
         <div style={{ flex: 1, height: 1, background: t.border }} />
         <span style={{ fontSize: 10.5, color: t.textMuted, ...mono, letterSpacing: 0.5, textTransform: "uppercase", padding: "2px 8px", background: t.bg, borderRadius: t.r.pill, border: `1px solid ${t.border}` }}>{t.mono ? `── ${group.date} ──` : group.date}</span>
@@ -310,7 +320,7 @@ export default function V2ChatArea(props: Props) {
       if (isCardMessage(msg.content, !!chat.is_notes)) {
         const card = renderCard(msg, senderMember);
         if (card) {
-          feed.push(<div key={msg.id} data-msg-id={msg.id} className={highlightMsgId === msg.id ? "msg-highlight" : undefined} onContextMenu={(e) => openMenuAt(e, msg)}>{card}</div>);
+          day.push(<div key={msg.id} data-msg-id={msg.id} className={highlightMsgId === msg.id ? "msg-highlight" : undefined} onContextMenu={(e) => openMenuAt(e, msg)}>{card}</div>);
           prev = msg; prevWasCard = true;
           return;
         }
@@ -318,9 +328,10 @@ export default function V2ChatArea(props: Props) {
       const inSamePack = !!(prev && msg.media_group_id && prev.media_group_id === msg.media_group_id);
       const first = !prev || prevWasCard || prev.sender_id !== msg.sender_id
         || (!inSamePack && new Date(msg.created_at).getTime() - new Date(prev.created_at).getTime() > 5 * 60000);
-      feed.push(renderMessage(msg, first));
+      day.push(renderMessage(msg, first));
       prev = msg; prevWasCard = false;
     });
+    feed.push(<div key={`g-${group.date}`} data-day={group.date}>{day}</div>);
   });
 
   const headerBtn = (icon: any, label: string, onClick?: () => void, active?: boolean, color?: string) => (

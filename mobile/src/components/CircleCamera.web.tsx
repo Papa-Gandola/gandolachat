@@ -1,9 +1,9 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
-import type { CircleCameraHandle, CircleCameraProps, CircleFile } from "./CircleCamera";
+import type { CircleCameraHandle, CircleCameraProps, CircleFacing, CircleFile } from "./CircleCamera";
 
-export type { CircleCameraHandle, CircleCameraProps, CircleFile };
+export type { CircleCameraHandle, CircleCameraProps, CircleFacing, CircleFile };
 
 // Камера для кружка — ВЕБ (PWA, iPhone): getUserMedia + <video> для превью
 // и MediaRecorder для записи. Chromium/Firefox пишут webm (VP8/VP9 +
@@ -25,7 +25,7 @@ function pickMime(): string | undefined {
 }
 
 export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(function CircleCameraWeb(
-  { size, maxSec, onReady, onFinished, onError },
+  { size, maxSec, facing, onReady, onFinished, onError },
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -36,6 +36,8 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
+  // Поток берём заново при смене камеры (facing): старые дорожки гасим.
+  // Во время записи переключатель в шторке заблокирован.
   useEffect(() => {
     let alive = true;
     const md = navigator.mediaDevices;
@@ -44,8 +46,10 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
       onError("Этот браузер не умеет записывать видео.");
       return;
     }
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
     md.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 } },
+      video: { facingMode: facing === "front" ? "user" : "environment", width: { ideal: 480 }, height: { ideal: 480 } },
       audio: true,
     })
       .then((stream) => {
@@ -79,7 +83,7 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
       streamRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [facing]);
 
   const finish = () => {
     const rec = recRef.current;
@@ -157,6 +161,7 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
     playsInline: true,
     muted: true,
     "data-testid": "circle-preview",
-    style: { width: size, height: size, objectFit: "cover", display: "block", transform: "scaleX(-1)", background: "#000" },
+    // зеркалим только фронталку — основная камера показывает мир как есть
+    style: { width: size, height: size, objectFit: "cover", display: "block", transform: facing === "front" ? "scaleX(-1)" : "none", background: "#000" },
   });
 });

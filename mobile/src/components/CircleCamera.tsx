@@ -26,16 +26,20 @@ export interface CircleCameraHandle {
   cancel(): void;
 }
 
+export type CircleFacing = "front" | "back";
+
 export interface CircleCameraProps {
   size: number;
   maxSec: number;
+  /** Какая камера: фронталка по умолчанию, основная — по кнопке 🔄 */
+  facing: CircleFacing;
   onReady: () => void;
   onFinished: (file: CircleFile) => void;
   onError: (msg: string) => void;
 }
 
 export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(function CircleCamera(
-  { size, maxSec, onReady, onFinished, onError },
+  { size, maxSec, facing, onReady, onFinished, onError },
   ref,
 ) {
   const theme = useTheme();
@@ -122,7 +126,7 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
     <CameraView
       ref={cameraRef}
       style={{ width: size, height: size }}
-      facing="front"
+      facing={facing}
       mode="video"
       videoQuality="480p"
       mute={false}

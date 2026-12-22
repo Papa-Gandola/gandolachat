@@ -441,6 +441,9 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
               const isGrouped = (prev && prev.sender_id === msg.sender_id &&
                 (new Date(msg.created_at).getTime() - new Date(prev.created_at).getTime()) < 5 * 60000) || !!inSamePack;
 
+              // Кружок без подписи рисуется голым — цвета «своего пузыря» (тёмный текст
+              // на лайме в Neo) к нему не применяем, фон под ним обычный тёмный
+              const bareCircle = isCircleName(msg.file_name) && !msg.content;
               const neoBubble = isNeo ? {
                 maxWidth: "68%",
                 padding: "9px 13px",
@@ -504,13 +507,17 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                   ) : (
                     <div style={{ width: 40 }} />
                   ))}
-                  <div style={{ ...s.msgContent, flex: "0 1 auto", ...(isNeo ? neoBubble : discordBubble), ...(isPending ? { opacity: 0.7 } : {}) }}>
+                  <div style={{ ...s.msgContent, flex: "0 1 auto", ...(isNeo ? neoBubble : discordBubble),
+                    // Кружок без подписи — без пузыря (как в Telegram): прозрачно, без рамки,
+                    // отступов и косметической обводки (bubbleStyle = boxShadow)
+                    ...(bareCircle ? { background: "transparent", border: "none", boxShadow: "none", padding: 0, color: "var(--text-primary)" } : {}),
+                    ...(isPending ? { opacity: 0.7 } : {}) }}>
                     {!isGrouped && (
                       <div style={s.msgMeta}>
                         <span
                           style={{
                             ...s.msgAuthor,
-                            color: isNeo && isMine
+                            color: isNeo && isMine && !bareCircle
                               ? "rgba(10,10,10,0.85)"
                               : (!isNeo && isMine
                                 ? "rgba(255,255,255,0.95)"
@@ -536,7 +543,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                         <span style={{
                           ...s.msgTime,
                           ...(isNeo ? mono : {}),
-                          ...(isNeo && isMine ? { color: "rgba(10,10,10,0.55)" } : {}),
+                          ...(isNeo && isMine && !bareCircle ? { color: "rgba(10,10,10,0.55)" } : {}),
                           ...(!isNeo && isMine ? { color: "rgba(255,255,255,0.7)" } : {}),
                         }}>{formatTime(msg.created_at)}</span>
                       </div>
@@ -545,8 +552,8 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                     {msg.reply_to_id && msg.reply_to_username && (() => {
                       // Custom palette when the reply preview sits inside our own coloured
                       // bubble — otherwise text reads accent-on-accent and disappears.
-                      const ownNeo = isNeo && isMine;
-                      const ownDiscord = !isNeo && isMine;
+                      const ownNeo = isNeo && isMine && !bareCircle;
+                      const ownDiscord = !isNeo && isMine && !bareCircle;
                       const previewOverride: React.CSSProperties =
                         ownNeo ? {
                           background: "rgba(0,0,0,0.18)",

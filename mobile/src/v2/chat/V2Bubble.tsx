@@ -24,6 +24,8 @@ interface Props {
   imageUri?: string | null;
   onPressImage?: () => void;
   media?: ReactNode;
+  /** Кружок без подписи — без пузыря */
+  bare?: boolean;
   reply?: { author: string; text: string } | null;
   edited?: boolean;
   senderName: string;
@@ -35,9 +37,9 @@ interface Props {
   children?: ReactNode;
 }
 
-export function V2Bubble({ t, mine = false, first = true, text, ts, status, imageUri, onPressImage, media, reply, edited, senderName, senderAvatar, senderUser, onPressSender, mentionNames, highlight, children }: Props) {
-  const ink = mine ? t.mineInk : t.text;
-  const dim = mine ? t.mineInk + "aa" : t.textMuted;
+export function V2Bubble({ t, mine = false, first = true, text, ts, status, imageUri, onPressImage, media, bare = false, reply, edited, senderName, senderAvatar, senderUser, onPressSender, mentionNames, highlight, children }: Props) {
+  const ink = mine && !bare ? t.mineInk : t.text;
+  const dim = mine && !bare ? t.mineInk + "aa" : t.textMuted;
   const bubbleRadius = t.r.bubble;
   return (
     <View
@@ -64,19 +66,19 @@ export function V2Bubble({ t, mine = false, first = true, text, ts, status, imag
         ) : null}
         <View
           style={{
-            paddingHorizontal: imageUri && !text ? 4 : 12, paddingVertical: imageUri && !text ? 4 : 8,
-            backgroundColor: mine ? t.mine : t.bgPanel,
-            borderWidth: mine ? 0 : 1, borderColor: t.border,
+            paddingHorizontal: bare ? 0 : imageUri && !text ? 4 : 12, paddingVertical: bare ? 0 : imageUri && !text ? 4 : 8,
+            backgroundColor: bare ? "transparent" : mine ? t.mine : t.bgPanel,
+            borderWidth: mine || bare ? 0 : 1, borderColor: t.border,
             borderRadius: bubbleRadius,
             borderTopLeftRadius: !mine && !first ? 6 : bubbleRadius,
             borderTopRightRadius: mine && !first ? 6 : bubbleRadius,
-            ...(t.decor && mine ? { shadowColor: t.mine, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
+            ...(t.decor && mine && !bare ? { shadowColor: t.mine, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
           }}
         >
           {reply ? (
-            <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? t.mineInk : t.accent, paddingLeft: 8, paddingVertical: 3, marginBottom: 6, borderRadius: t.r.sm, backgroundColor: mine ? "rgba(0,0,0,0.18)" : t.bgHeader }}>
-              <Text numberOfLines={1} style={{ fontFamily: t.uiBold, fontSize: 10.5, fontWeight: "700", color: mine ? t.mineInk : t.accent }}>{reply.author}</Text>
-              <FormattedText text={markerPreview(reply.text) ?? reply.text} numberOfLines={1} noBold staticSpoiler style={{ fontSize: 11.5, fontFamily: t.ui, color: mine ? t.mineInk + "cc" : t.textDim }} />
+            <View style={{ borderLeftWidth: 2, borderLeftColor: mine && !bare ? t.mineInk : t.accent, paddingLeft: 8, paddingVertical: 3, marginBottom: 6, borderRadius: t.r.sm, backgroundColor: mine && !bare ? "rgba(0,0,0,0.18)" : t.bgHeader }}>
+              <Text numberOfLines={1} style={{ fontFamily: t.uiBold, fontSize: 10.5, fontWeight: "700", color: mine && !bare ? t.mineInk : t.accent }}>{reply.author}</Text>
+              <FormattedText text={markerPreview(reply.text) ?? reply.text} numberOfLines={1} noBold staticSpoiler style={{ fontSize: 11.5, fontFamily: t.ui, color: mine && !bare ? t.mineInk + "cc" : t.textDim }} />
             </View>
           ) : null}
           {imageUri ? (
