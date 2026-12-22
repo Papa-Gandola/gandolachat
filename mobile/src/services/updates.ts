@@ -12,6 +12,7 @@
  * Последний результат кэшируется в модуле (+ подписка) — по нему настройки
  * рисуют бейдж у строки «Обновления», не гоняя проверку заново.
  */
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
@@ -57,14 +58,17 @@ export async function fetchApkInfo(): Promise<ApkInfo | null> {
 
 /** Номер установленной сборки (versionCode); null в PWA. */
 export function myBuildNumber(): number | null {
-  const raw = Constants.nativeBuildVersion;
+  // expo-constants с SDK 57 нативных version/build на Android не отдаёт
+  // (ConstantsService.kt без них) — берём из expo-application, иначе
+  // телефон «не знал» свою сборку и «обнови меня» молчало.
+  const raw = Application.nativeBuildVersion ?? Constants.nativeBuildVersion;
   const n = raw ? Number.parseInt(String(raw), 10) : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
 /** Версия установленной сборки (в PWA — версия из манифеста кода). */
 export function myVersion(): string {
-  return Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?";
+  return Application.nativeApplicationVersion ?? Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?";
 }
 
 /** Что за код сейчас запущен. */

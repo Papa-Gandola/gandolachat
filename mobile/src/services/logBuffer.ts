@@ -1,3 +1,4 @@
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
@@ -52,7 +53,7 @@ export function installLogBuffer(): void {
     window.addEventListener("error", (e) => push("ERROR", [`uncaught: ${e.message} @ ${e.filename}:${e.lineno}`]));
     window.addEventListener("unhandledrejection", (e) => push("ERROR", ["unhandledrejection:", (e as PromiseRejectionEvent).reason]));
   }
-  push("INFO", [`log buffer on · ${Platform.OS} ${Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?"}`]);
+  push("INFO", [`log buffer on · ${Platform.OS} ${Application.nativeApplicationVersion ?? Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?"}`]);
 }
 
 export function logEvent(msg: string, extra?: unknown): void {
@@ -65,8 +66,8 @@ export function getLogText(): string {
 
 export function bugReportMeta(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    app: `mobile ${Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?"}`,
-    build: Constants.nativeBuildVersion ?? null,
+    app: `mobile ${Application.nativeApplicationVersion ?? Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "?"}`,
+    build: Application.nativeBuildVersion ?? Constants.nativeBuildVersion ?? null,
     runtime: (Constants.expoConfig as { runtimeVersion?: unknown } | null)?.runtimeVersion ?? null,
     os: `${Platform.OS} ${String(Platform.Version)}`,
     web: Platform.OS === "web",
