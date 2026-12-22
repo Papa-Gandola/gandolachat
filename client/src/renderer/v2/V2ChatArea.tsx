@@ -223,9 +223,9 @@ export default function V2ChatArea(props: Props) {
           }}>
             {msg.reply_to_id && msg.reply_to_username && (
               <div onClick={(e) => { e.stopPropagation(); scrollToMessage(msg.reply_to_id!); }} title="Перейти к сообщению"
-                   style={{ display: "flex", gap: 8, padding: "4px 8px", marginBottom: 6, borderRadius: t.r.sm, cursor: "pointer", background: mine ? "rgba(0,0,0,0.18)" : t.bgHeader, borderLeft: `2px solid ${mine ? t.mineInk : t.accent}` }}>
+                   style={{ display: "flex", gap: 8, padding: "4px 8px", marginBottom: 6, borderRadius: t.r.sm, cursor: "pointer", background: mine && !bareCircle ? "rgba(0,0,0,0.18)" : t.bgHeader, borderLeft: `2px solid ${mine && !bareCircle ? t.mineInk : t.accent}` }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ ...ui, fontSize: 10.5, fontWeight: 700, color: mine ? t.mineInk : t.accent }}>{msg.reply_to_username}</div>
+                  <div style={{ ...ui, fontSize: 10.5, fontWeight: 700, color: mine && !bareCircle ? t.mineInk : t.accent }}>{msg.reply_to_username}</div>
                   <div style={{ ...ui, fontSize: 11.5, color: mine ? t.mineInk + "cc" : t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{msg.reply_to_content ? <FormattedText text={markerPreview(msg.reply_to_content) ?? msg.reply_to_content} staticSpoiler /> : "…"}</div>
                 </div>
               </div>

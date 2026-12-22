@@ -76,9 +76,9 @@ export function V2Bubble({ t, mine = false, first = true, text, ts, status, imag
           }}
         >
           {reply ? (
-            <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? t.mineInk : t.accent, paddingLeft: 8, paddingVertical: 3, marginBottom: 6, borderRadius: t.r.sm, backgroundColor: mine ? "rgba(0,0,0,0.18)" : t.bgHeader }}>
-              <Text numberOfLines={1} style={{ fontFamily: t.uiBold, fontSize: 10.5, fontWeight: "700", color: mine ? t.mineInk : t.accent }}>{reply.author}</Text>
-              <FormattedText text={markerPreview(reply.text) ?? reply.text} numberOfLines={1} noBold staticSpoiler style={{ fontSize: 11.5, fontFamily: t.ui, color: mine ? t.mineInk + "cc" : t.textDim }} />
+            <View style={{ borderLeftWidth: 2, borderLeftColor: mine && !bare ? t.mineInk : t.accent, paddingLeft: 8, paddingVertical: 3, marginBottom: 6, borderRadius: t.r.sm, backgroundColor: mine && !bare ? "rgba(0,0,0,0.18)" : t.bgHeader }}>
+              <Text numberOfLines={1} style={{ fontFamily: t.uiBold, fontSize: 10.5, fontWeight: "700", color: mine && !bare ? t.mineInk : t.accent }}>{reply.author}</Text>
+              <FormattedText text={markerPreview(reply.text) ?? reply.text} numberOfLines={1} noBold staticSpoiler style={{ fontSize: 11.5, fontFamily: t.ui, color: mine && !bare ? t.mineInk + "cc" : t.textDim }} />
             </View>
           ) : null}
           {imageUri ? (

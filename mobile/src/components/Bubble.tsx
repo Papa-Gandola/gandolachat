@@ -71,7 +71,8 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
           <View
             style={{
               borderLeftWidth: 3,
-              borderLeftColor: mine ? theme.colors.bubbleMineText : theme.colors.accent,
+              // у голого кружка фон обычный — цвета «своего пузыря» не годятся
+              borderLeftColor: mine && !bare ? theme.colors.bubbleMineText : theme.colors.accent,
               paddingLeft: 8,
               paddingVertical: 2,
               marginBottom: 6,
@@ -83,7 +84,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
                 fontFamily: theme.fonts.mono,
                 fontSize: 11,
                 fontWeight: "700",
-                color: mine ? theme.colors.bubbleMineText : theme.colors.accent,
+                color: mine && !bare ? theme.colors.bubbleMineText : theme.colors.accent,
               }}
             >
               {reply.author}
@@ -93,7 +94,7 @@ export function Bubble({ mine = false, text, ts, status, imageUri, onPressImage,
               numberOfLines={1}
               noBold
               staticSpoiler
-              style={{ fontSize: 12, color: mine ? theme.colors.bubbleMineText : theme.colors.inkDim }}
+              style={{ fontSize: 12, color: mine && !bare ? theme.colors.bubbleMineText : theme.colors.inkDim }}
             />
           </View>
         ) : null}
