@@ -2251,8 +2251,8 @@ nginx; сервер попыток входа не лимитирует (auth.py
 (180, БЕЗ скругления — iOS маскирует сам) + новый `public/favicon.ico`
 (перекрывает сгенерированный из app.json `web.favicon`; app.json НЕ
 трогаем — его правка = сборка APK) — уезжает с веб-деплоем. Натив
-`mobile/assets/icon.png` + `adaptive-icon.png` НЕ менял: только новым APK
-(и обратно в ноябре тоже APK) — хозяин не решил. Обычная иконка на ноябрь
+`mobile/assets/icon.png` + `adaptive-icon.png` на хеллоуин НЕ менял
+(только новым APK; на рождество 22.12 хозяин решил менять — см. ниже). Обычная иконка на ноябрь
 — вернуть файлы из git (`git checkout v2.3.15 -- client/assets
 mobile/public`, favicon.ico удалить).
 **«Недрочабрь» — сезон ноября-2026** (хозяин 31.10: «новые задания
@@ -2288,9 +2288,19 @@ v2.3.15, `public/favicon.ico` удалён (снова генерится из a
 512.png`, `apple-touch-icon.png` (180) и `public/favicon.ico`; нативная
 иконка APK не менялась — app.json не трогаем); мобилка по OTA —
 `XmasDecor.tsx`, CHANGELOG_ID 2026-12-01. Новый ролик хозяин обещал
-прислать — до него `intro.mp4` прежний. Обычная иконка в январе — снова
-`git checkout v2.3.15 -- client/assets mobile/public` + удалить
-`public/favicon.ico`. Проверка: scratchpad `test_december.py` (55, движок
+прислать — до него `intro.mp4` прежний. **Нативная иконка Android —
+тоже рождественская с 0.9.3 (хозяин 22.12 «можем иконку на телефоне
+тоже новогоднюю»)**: `mobile/assets/icon.png` и `splash.png` — та же
+плитка 1024 со скруглениями, `adaptive-icon.png` — ОТДЕЛЬНЫЙ рендер
+(scratchpad `icon-xmas-adaptive.html` = фон на весь холст без
+скруглений + рисунок, ужатый к центру `scale(0.64)`: лаунчер режет
+края маской, видимая зона ~66%, иначе колпак и снежинки уходили под
+обрез; проверка масок — `pw/mask_shot.js`); versionCode 12,
+runtimeVersion остался 9 — иконка JS не касается, OTA ходит в обе
+сборки. Новый APK = «обнови меня» у всех. Обычная иконка в январе —
+снова `git checkout v2.3.15 -- client/assets mobile/public
+mobile/assets` + удалить `public/favicon.ico` + бамп version/versionCode
+(натив — опять только APK). Проверка: scratchpad `test_december.py` (55, движок
 без БД: предикаты зовутся напрямую через `BY_ID[id].check` — ежедневки/
 недельки в evaluate_match ходят только через ротацию), `test_december_api.py`
 (11, /me: тема, advent, шкурки, бинго без ноябрьских), `pw/shot_december.js`.
