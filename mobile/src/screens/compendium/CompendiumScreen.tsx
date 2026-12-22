@@ -17,7 +17,14 @@ import { publishGas } from "../../v2/shellStore";
 import { useAuth } from "../../services/AuthContext";
 import { useDotaPlaying } from "../../services/dotaPresence";
 import { wsService } from "../../services/ws";
+import { useUi } from "../../services/ui";
 import { useTheme } from "../../theme";
+import { V2GBets } from "../../v2/gandolium/V2GBets";
+import { V2GCollection } from "../../v2/gandolium/V2GCollection";
+import { V2GQuests } from "../../v2/gandolium/V2GQuests";
+import { V2GSeason } from "../../v2/gandolium/V2GSeason";
+import { V2GHeader, V2GTab, V2GTabs } from "../../v2/gandolium/V2GShell";
+import { useV2Theme } from "../../v2/theme";
 import { BingoGrid } from "./BingoGrid";
 import { CARD_BACK_LABELS, CardBackFace } from "../../components/CardBack";
 
@@ -29,7 +36,7 @@ const GOLD = "#ffd24a";
 
 const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 // "2026-09" → "сентябрь 2026"
-function seasonName(season: string): string {
+export function seasonName(season: string): string {
   const [y, m] = season.split("-");
   return `${MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
@@ -49,6 +56,11 @@ export function CompendiumScreen() {
   const [prize, setPrize] = useState<SeasonPrizeTeaser | null>(null);
   const dotaPlaying = useDotaPlaying();
   const [tab, setTab] = useState<TabKey>("quests");
+  // Новый интерфейс: 4 раздела (+ Ёлка), шторка ставки; логика и данные общие
+  const v2 = useUi() === "v2";
+  const t2 = useV2Theme();
+  const [v2Tab, setV2Tab] = useState<V2GTab>("quests");
+  const [betSheet, setBetSheet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // Раскрытых полок может быть несколько — удобно сравнивать людей.
   const [expandedUsers, setExpandedUsers] = useState<Set<number>>(new Set());
@@ -137,6 +149,62 @@ export function CompendiumScreen() {
       }
     }
   };
+
+  const treeTab = data?.theme === "xmas" || new Date().getMonth() === 0;
+  const myPlace = rows && auth.user ? rows.findIndex((r) => r.user_id === auth.user!.id) + 1 : 0;
+
+  if (v2) {
+    return (
+      <ScreenContainer>
+        {!data ? (
+          <View style={{ padding: 40, alignItems: "center" }}><ActivityIndicator color={t2.accent} /></View>
+        ) : !data.linked ? (
+          <View style={{ flex: 1 }}>
+            <View style={{ paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t2.border, backgroundColor: t2.bgHeader, flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text style={{ fontSize: 16 }}>⛽</Text>
+              <Text accessibilityRole="header" style={{ fontSize: 16, fontFamily: t2.uiBold, fontWeight: "700", color: t2.text }}>Гандолиум</Text>
+            </View>
+            <View style={{ padding: 24, alignItems: "center", gap: 10 }}>
+              <Text style={{ fontSize: 40 }}>⛽</Text>
+              <Text style={{ fontFamily: t2.uiBold, fontSize: 15, fontWeight: "700", color: t2.text, textAlign: "center" }}>Steam ещё не привязан</Text>
+              <Text style={{ fontFamily: t2.ui, fontSize: 13, color: t2.textDim, textAlign: "center", lineHeight: 19 }}>
+                Привяжи Steam во вкладке «Я» → «Dota 2 и Steam» — рейтинговые катки начнут засчитываться, газ закапает, а чат увидит твои подвиги (и позор).
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={{ position: "relative", zIndex: 2 }}>
+              <V2GHeader t={t2} me={auth.user} data={data} seasonTitle={seasonTitle} place={myPlace || null} total={rows?.length ?? 0} />
+              {data.theme === "halloween" ? <HalloweenDecor /> : null}
+              {data.theme === "xmas" ? <XmasGarland height={12} bottom={0} /> : null}
+            </View>
+            <V2GTabs
+              t={t2}
+              active={v2Tab}
+              tree={treeTab}
+              badges={{ quests: (data.daily ?? []).filter((q) => !q.done).length || undefined }}
+              onChange={(k) => {
+                setV2Tab(k);
+                if (k === "bets") setBetsTick((x) => x + 1);
+                else if (k !== "tree") load();
+              }}
+            />
+            <ScrollView style={{ flex: 1 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); if (v2Tab === "bets") setBetsTick((x) => x + 1); if (v2Tab === "season") await loadArchive(); setRefreshing(false); }} tintColor={t2.accent} />}>
+              {v2Tab === "quests" ? <V2GQuests t={t2} data={data} onOpenTree={treeTab ? () => setV2Tab("tree") : undefined} /> : null}
+              {v2Tab === "season" ? (
+                <V2GSeason t={t2} rows={rows} seasonErr={seasonErr} myId={auth.user?.id ?? 0} dotaPlaying={dotaPlaying} expanded={expandedUsers} trophies={userTrophies} onToggleUser={toggleUser}
+                  prize={prize} archive={archive} archiveErr={archiveErr} onLoadArchive={loadArchive} />
+              ) : null}
+              {v2Tab === "bets" ? <V2GBets t={t2} refreshTick={betsTick} myId={auth.user?.id ?? 0} sheetOpen={betSheet} setSheetOpen={setBetSheet} /> : null}
+              {v2Tab === "collection" ? <V2GCollection t={t2} data={data} onCosmeticsSaved={(c) => setData((prev) => (prev ? { ...prev, cosmetics: c } : prev))} /> : null}
+              {v2Tab === "tree" ? <View style={{ padding: 14 }}><XmasTreeTab myId={auth.user?.id ?? 0} /></View> : null}
+            </ScrollView>
+          </>
+        )}
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer>
@@ -563,7 +631,7 @@ function QuestGroup({ theme, title, meta, quests, pool, blood, accent, xmas }: {
   );
 }
 
-function TrophyChip({ theme, t }: { theme: ThemeT; t: CompendiumTrophy }) {
+export function TrophyChip({ theme, t }: { theme: ThemeT; t: CompendiumTrophy }) {
   const bad = t.cat === "anti";
   const secret = t.cat === "secret";
   const c = bad ? BLOOD : secret ? GOLD : theme.colors.accent;
@@ -594,7 +662,9 @@ const BET_MARKETS: Array<{ key: string; name: string; sides: Array<[string, stri
   { key: "streak", name: "ВИНСТРИК", sides: [["win", "подряд"]] },
 ];
 
-function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: number; myId: number }) {
+// Логика ставок — ОДНА на классическую вкладку и v2-раздел (обзор, выбор
+// цели/рынка/стороны/серии, стейк, размещение, ва-банк с подтверждением).
+export function useBetsLogic(refreshTick: number) {
   const [ov, setOv] = useState<BetsOverview | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [targetId, setTargetId] = useState(0);
@@ -614,23 +684,85 @@ function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: num
     return () => { alive = false; };
   }, [refreshTick]);
 
-  if (loadErr) {
-    return <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, color: BLOOD }}>⚠ Не удалось загрузить — потяни вниз</Text>;
-  }
-  if (!ov) return <ActivityIndicator color={theme.colors.accent} />;
-
-  const target = ov.targets.find((t) => t.user_id === targetId) || null;
+  const target = ov?.targets.find((t) => t.user_id === targetId) || null;
   const onSelf = target?.is_me ?? false;
   const marketDef = BET_MARKETS.find((m) => m.key === market)!;
   const sides = onSelf ? marketDef.sides.filter(([k]) => k === "win" || k === "over") : marketDef.sides;
   const effSide = sides.some(([k]) => k === side) ? side : sides[0][0];
-  const cap = market === "streak" ? (ov.streak_stake_max[String(streakLen)] ?? 10) : ov.stake_max;
+  const cap = !ov ? 0 : market === "streak" ? (ov.streak_stake_max[String(streakLen)] ?? 10) : ov.stake_max;
   const mult = market === "streak" ? 2 ** streakLen : 2;
   const lineText = !target ? "" :
     market === "kills" ? `линия: ${target.kills_line} (средняя)` :
     market === "kda" ? `линия: ${(target.kda_line / 10).toFixed(1)} (средняя)` :
     market === "roshan" ? `линия: ${target.roshan_line} рошана (нужен парс 📼)` :
     market === "streak" ? "победы строго подряд" : "следующая рейтинговая";
+
+  const place = async (allIn: boolean) => {
+    if (!target || busy || !ov) return;
+    setBusy(true);
+    setPlaceErr("");
+    setPlacedOk("");
+    try {
+      const res = await compendiumApi.placeBet({
+        target_id: target.user_id, market, side: effSide,
+        ...(market === "streak" ? { line: streakLen } : {}),
+        stake: allIn ? ov.my_gas : Math.round(Number(stake) || 0),
+        ...(allIn ? { all_in: true } : {}),
+      });
+      setOv((prev) => prev ? { ...prev, my_gas: res.data.my_gas, open: [res.data.bet, ...prev.open] } : prev);
+      setPlacedOk(`${allIn ? "Ва-банк принят!" : "Принято!"} ${res.data.bet.label} · ${res.data.bet.stake}⛽ (×${mult})`);
+      return true;
+    } catch (e) {
+      setPlaceErr(apiErrorMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Ва-банк: весь газ сезона мимо потолка, на стрик нельзя. Подтверждение:
+  // в PWA Alert react-native-web — пустышка, там window.confirm
+  const canAllIn = !!ov && market !== "streak" && ov.my_gas >= ov.stake_min;
+  const placeAllIn = () => {
+    if (!target || busy || !canAllIn || !ov) return;
+    const who = target.is_me ? "себя" : target.username;
+    const q = `Поставить весь газ сезона (${ov.my_gas}⛽) на ${who}? Отмены нет, в чат уйдёт объявление.`;
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(q)) void place(true);
+      return;
+    }
+    Alert.alert("Ва-банк", q, [
+      { text: "Отмена", style: "cancel" },
+      { text: "Ставлю всё", style: "destructive", onPress: () => void place(true) },
+    ]);
+  };
+
+  const pickTarget = (id: number) => { setTargetId(id); setPlacedOk(""); };
+  const pickMarket = (k: string) => { setMarket(k); setPlacedOk(""); };
+
+  return {
+    ov, loadErr, targetId, market, side, streakLen, stake, busy, placeErr, placedOk,
+    setStake, setSide, setStreakLen, pickTarget, pickMarket,
+    target, onSelf, sides, effSide, cap, mult, lineText, place, placeAllIn, canAllIn,
+  };
+}
+
+export const betOutcome = (b: BetOut, inkMuted: string, accent: string) =>
+  b.status === "won" ? { t: `✅ +${b.payout - b.stake}⛽`, c: "#57f287" }
+    : b.status === "lost" ? { t: `❌ -${b.stake}⛽`, c: BLOOD }
+    : b.status === "refunded" ? { t: "↩ возврат", c: inkMuted }
+    : { t: `${b.stake}⛽`, c: accent };
+
+function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: number; myId: number }) {
+  const {
+    ov, loadErr, targetId, market, streakLen, stake, busy, placeErr, placedOk,
+    setStake, setSide, setStreakLen, pickTarget, pickMarket,
+    target, onSelf, sides, effSide, cap, mult, lineText, place, placeAllIn, canAllIn,
+  } = useBetsLogic(refreshTick);
+
+  if (loadErr) {
+    return <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, color: BLOOD }}>⚠ Не удалось загрузить — потяни вниз</Text>;
+  }
+  if (!ov) return <ActivityIndicator color={theme.colors.accent} />;
 
   const chip = (active: boolean) => ({
     paddingHorizontal: 11, paddingVertical: 7,
@@ -644,48 +776,7 @@ function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: num
     color: active ? theme.colors.accentText : theme.colors.ink,
   }) as const;
 
-  const place = async (allIn: boolean) => {
-    if (!target || busy) return;
-    setBusy(true);
-    setPlaceErr("");
-    setPlacedOk("");
-    try {
-      const res = await compendiumApi.placeBet({
-        target_id: target.user_id, market, side: effSide,
-        ...(market === "streak" ? { line: streakLen } : {}),
-        stake: allIn ? ov.my_gas : Math.round(Number(stake) || 0),
-        ...(allIn ? { all_in: true } : {}),
-      });
-      setOv((prev) => prev ? { ...prev, my_gas: res.data.my_gas, open: [res.data.bet, ...prev.open] } : prev);
-      setPlacedOk(`${allIn ? "Ва-банк принят!" : "Принято!"} ${res.data.bet.label} · ${res.data.bet.stake}⛽ (×${mult})`);
-    } catch (e) {
-      setPlaceErr(apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  // Ва-банк: весь газ сезона мимо потолка, на стрик нельзя. Подтверждение:
-  // в PWA Alert react-native-web — пустышка, там window.confirm
-  const canAllIn = market !== "streak" && ov.my_gas >= ov.stake_min;
-  const placeAllIn = () => {
-    if (!target || busy || !canAllIn) return;
-    const who = target.is_me ? "себя" : target.username;
-    const q = `Поставить весь газ сезона (${ov.my_gas}⛽) на ${who}? Отмены нет, в чат уйдёт объявление.`;
-    if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(q)) void place(true);
-      return;
-    }
-    Alert.alert("Ва-банк", q, [
-      { text: "Отмена", style: "cancel" },
-      { text: "Ставлю всё", style: "destructive", onPress: () => void place(true) },
-    ]);
-  };
-
-  const outcome = (b: BetOut) =>
-    b.status === "won" ? { t: `✅ +${b.payout - b.stake}⛽`, c: "#57f287" }
-      : b.status === "lost" ? { t: `❌ -${b.stake}⛽`, c: BLOOD }
-      : b.status === "refunded" ? { t: "↩ возврат", c: theme.colors.inkMuted }
-      : { t: `${b.stake}⛽`, c: theme.colors.accent };
+  const outcome = (b: BetOut) => betOutcome(b, theme.colors.inkMuted, theme.colors.accent);
 
   const betRow = (b: BetOut, showOutcome: boolean) => (
     <View key={b.id} style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
@@ -718,7 +809,7 @@ function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: num
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
               {ov.targets.map((t) => (
-                <Pressable key={t.user_id} onPress={() => { setTargetId(t.user_id); setPlacedOk(""); }} style={chip(targetId === t.user_id)}>
+                <Pressable key={t.user_id} onPress={() => pickTarget(t.user_id)} style={chip(targetId === t.user_id)}>
                   <Text style={chipText(targetId === t.user_id)}>{t.is_me ? "на себя 💪" : t.username}</Text>
                 </Pressable>
               ))}
@@ -727,7 +818,7 @@ function BetsTab({ theme, refreshTick, myId }: { theme: ThemeT; refreshTick: num
               <>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {BET_MARKETS.map((m) => (
-                    <Pressable key={m.key} onPress={() => { setMarket(m.key); setPlacedOk(""); }} style={chip(market === m.key)}>
+                    <Pressable key={m.key} onPress={() => pickMarket(m.key)} style={chip(market === m.key)}>
                       <Text style={chipText(market === m.key)}>{m.name}</Text>
                     </Pressable>
                   ))}
@@ -838,7 +929,7 @@ function Row({ theme, lvl, need, name, desc, children, trophy }: {
   );
 }
 
-function CosmeticsTab({ theme, cos, onSaved }: {
+export function CosmeticsTab({ theme, cos, onSaved }: {
   theme: ThemeT;
   cos: CompendiumCosmetics;
   onSaved: (c: CompendiumCosmetics) => void;
