@@ -67,6 +67,8 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
       });
     return () => {
       alive = false;
+      // размонтирование посреди записи = отмена, обрезок не отправляем
+      cancelledRef.current = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       try {
         recRef.current?.state !== "inactive" && recRef.current?.stop();

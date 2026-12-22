@@ -727,6 +727,9 @@ export function ChatScreen({ navigation, route }: Props) {
       return;
     }
     setRecError(null);
+    // Живой плеер голосового держит аудиосессию на части андроидов —
+    // запись звука кружка (CameraX, mute=false) упала бы, как у голосовых
+    unloadAllVoicePlayers();
     setCircleOpen(true);
   };
   const sendCircle = async (file: CircleFile) => {

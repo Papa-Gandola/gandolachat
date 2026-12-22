@@ -52,6 +52,9 @@ export function CircleRecorder({ accent, isNeo, onCancel, onDone }: {
       });
     return () => {
       alive = false;
+      // Размонтирование посреди записи (сменили чат, открыли Гандолиум) —
+      // это отмена: иначе onstop собрал бы обрезок и отправил его в чат
+      cancelledRef.current = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       try { if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop(); } catch { /* ignore */ }
       streamRef.current?.getTracks().forEach((t) => t.stop());

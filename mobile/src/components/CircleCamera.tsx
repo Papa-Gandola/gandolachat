@@ -44,13 +44,24 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
   const [mic, requestMic] = useMicrophonePermissions();
   const cancelledRef = useRef(false);
   const recordingRef = useRef(false);
+  // Спрашиваем каждое разрешение ОДИН раз при открытии: после «Запретить»
+  // объект разрешения обновляется, и эффект без флага спросил бы снова
+  // сразу же (второй отказ на Android = «больше не спрашивать» навсегда).
+  // Повторно — только по кнопке «РАЗРЕШИТЬ».
+  const askedCamRef = useRef(false);
+  const askedMicRef = useRef(false);
 
-  // Спрашиваем оба разрешения сразу при открытии (Android покажет два диалога)
   useEffect(() => {
-    if (cam && !cam.granted && cam.canAskAgain) void requestCam();
+    if (cam && !cam.granted && cam.canAskAgain && !askedCamRef.current) {
+      askedCamRef.current = true;
+      void requestCam();
+    }
   }, [cam, requestCam]);
   useEffect(() => {
-    if (cam?.granted && mic && !mic.granted && mic.canAskAgain) void requestMic();
+    if (cam?.granted && mic && !mic.granted && mic.canAskAgain && !askedMicRef.current) {
+      askedMicRef.current = true;
+      void requestMic();
+    }
   }, [cam?.granted, mic, requestMic]);
 
   useImperativeHandle(ref, () => ({
@@ -62,7 +73,13 @@ export const CircleCamera = forwardRef<CircleCameraHandle, CircleCameraProps>(fu
       c.recordAsync({ maxDuration: maxSec })
         .then((r) => {
           recordingRef.current = false;
-          if (cancelledRef.current || !r?.uri) return;
+          if (cancelledRef.current) return;
+          if (!r?.uri) {
+            // Система прервала запись (звонок, камера отобрана) — иначе
+            // шторка зависла бы в «идёт запись» с заблокированной кнопкой
+            onError("Запись не удалась — попробуй ещё раз");
+            return;
+          }
           onFinished({ uri: r.uri, name: `circle_${Date.now()}.mp4`, type: "video/mp4" });
         })
         .catch((e) => {
