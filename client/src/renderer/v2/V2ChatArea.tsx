@@ -298,9 +298,15 @@ export default function V2ChatArea(props: Props) {
   }
 
   // ── Лента: разделители дат + группировка по автору ──────────────
+  // Каждый день — свой блок: sticky-разделитель липнет в пределах СВОЕГО дня и
+  // уезжает вместе с ним, а следующий встаёт на его место. В плоском списке
+  // все разделители липли к top:0 разом и накладывались друг на друга — края
+  // длинной даты («── 06.12.2026 ──») торчали из-под короткого «── ВЧЕРА ──»
+  // (баг хозяина 22.12).
   const feed: React.ReactNode[] = [];
   grouped.forEach((group) => {
-    feed.push(
+    const day: React.ReactNode[] = [];
+    day.push(
       <div key={`d-${group.date}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: `10px ${padX}px 6px`, position: "sticky", top: 0, zIndex: 2 }}>
         <div style={{ flex: 1, height: 1, background: t.border }} />
         <span style={{ fontSize: 10.5, color: t.textMuted, ...mono, letterSpacing: 0.5, textTransform: "uppercase", padding: "2px 8px", background: t.bg, borderRadius: t.r.pill, border: `1px solid ${t.border}` }}>{t.mono ? `── ${group.date} ──` : group.date}</span>
@@ -314,7 +320,7 @@ export default function V2ChatArea(props: Props) {
       if (isCardMessage(msg.content, !!chat.is_notes)) {
         const card = renderCard(msg, senderMember);
         if (card) {
-          feed.push(<div key={msg.id} data-msg-id={msg.id} className={highlightMsgId === msg.id ? "msg-highlight" : undefined} onContextMenu={(e) => openMenuAt(e, msg)}>{card}</div>);
+          day.push(<div key={msg.id} data-msg-id={msg.id} className={highlightMsgId === msg.id ? "msg-highlight" : undefined} onContextMenu={(e) => openMenuAt(e, msg)}>{card}</div>);
           prev = msg; prevWasCard = true;
           return;
         }
@@ -322,9 +328,10 @@ export default function V2ChatArea(props: Props) {
       const inSamePack = !!(prev && msg.media_group_id && prev.media_group_id === msg.media_group_id);
       const first = !prev || prevWasCard || prev.sender_id !== msg.sender_id
         || (!inSamePack && new Date(msg.created_at).getTime() - new Date(prev.created_at).getTime() > 5 * 60000);
-      feed.push(renderMessage(msg, first));
+      day.push(renderMessage(msg, first));
       prev = msg; prevWasCard = false;
     });
+    feed.push(<div key={`g-${group.date}`} data-day={group.date}>{day}</div>);
   });
 
   const headerBtn = (icon: any, label: string, onClick?: () => void, active?: boolean, color?: string) => (
