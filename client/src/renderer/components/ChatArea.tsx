@@ -10,6 +10,8 @@ import { filePreview, markerPreview } from "../services/markers";
 import { useTheme } from "../services/theme";
 import { VoicePlayer } from "./VoicePlayer";
 import { VideoPlayer } from "./VideoPlayer";
+import { CircleMessage, isCircleName } from "./CircleMessage";
+import { CircleRecorder } from "./CircleRecorder";
 import Icon, { Gas } from "./Icon";
 import MentionPopup from "./MentionPopup";
 import { Emoji, PreviewText } from "./Emoji";
@@ -83,6 +85,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
     showReminderModal,
     setShowReminderModal,
     showPollModal,
+    showCircle, setShowCircle,
     setShowPollModal,
     polls,
     setPolls,
@@ -673,6 +676,8 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                           onDragStart={(e) => e.dataTransfer.setData("gandola/internal-image", "1")}
                           onClick={() => setPreviewImage(`${BASE_URL}${msg.file_url}`)}
                         />
+                      ) : isCircleName(msg.file_name) ? (
+                        <CircleMessage src={`${BASE_URL}${msg.file_url}`} expired={!!msg.file_expired} accent="var(--accent)" />
                       ) : isAudio(msg.file_url) || isVoiceName(msg.file_name) ? (
                         <VoicePlayer
                           src={`${BASE_URL}${msg.file_url}`}
@@ -1122,6 +1127,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
       <form onSubmit={sendMessage} style={{ ...s.inputBar, position: "relative", ...(chat.is_group && chat.allow_all_write === false && chat.created_by !== currentUser.id ? { display: "none" } : {}) }}>
         {mentionQuery != null && <MentionPopup items={mentionItems} index={mentionIndex} onPick={insertMention} onHover={setMentionIndex} isNeo={isNeo} />}
         <button type="button" style={s.attachBtn} onClick={() => fileRef.current?.click()} title="Прикрепить файл"><Icon name="clip" size={18} /></button>
+        <button type="button" style={s.attachBtn} onClick={() => setShowCircle(true)} title="Кружок"><Icon name="cam" size={18} /></button>
         {!chat.is_notes && (
           <button type="button" style={s.attachBtn} onClick={() => setShowPollModal(true)} title="Опрос"><Icon name="poll" size={18} /></button>
         )}
@@ -1198,6 +1204,9 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
         >{isNeo ? "SEND" : <Icon name="send" size={18} strokeWidth={2} style={{ verticalAlign: "middle" }} />}</button>
       </form>
 
+      {showCircle && (
+        <CircleRecorder accent="var(--accent)" isNeo={isNeo} onCancel={() => setShowCircle(false)} onDone={(f) => { setShowCircle(false); void sendFile(f); }} />
+      )}
       {showPollModal && (
         <PollComposeModal
           isNeo={isNeo}

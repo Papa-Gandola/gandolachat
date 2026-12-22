@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
+import { Platform } from "react-native";
 import * as SecureStore from "./secureStorage";
 
 import { API_URL } from "./config";
@@ -193,6 +194,8 @@ export interface MessageOut {
   created_at: string;
   media_group_id?: string | null;
   reactions?: Array<{ emoji: string; user_id: number }>;
+  // Кружок, файл которого удалён по сроку (21 день) — клиент рисует плитку
+  file_expired?: boolean;
 }
 
 export interface ChatOut {
@@ -410,7 +413,7 @@ function xhrUpload<T = MessageOut>(url: string, form: FormData, token: string | 
 
 async function uploadFileImpl(
   chatId: number,
-  file: { uri: string; name: string; type: string },
+  file: { uri: string; name: string; type: string; blob?: Blob },
   caption = "",
   mediaGroupId?: string,
 ): Promise<MessageOut> {
@@ -440,8 +443,17 @@ async function uploadFileImpl(
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const form = new FormData();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        form.append("file", file as any);
+        if (Platform.OS === "web") {
+          // Браузерный FormData RN-часть {uri, name, type} не понимает
+          // (append превращает объект в строку) — кладём настоящий Blob:
+          // переданный (кружок из MediaRecorder) или скачанный по blob:/data:
+          // uri (голосовое из expo-audio, фото из ImagePicker).
+          const blob = file.blob ?? (await (await fetch(file.uri)).blob());
+          form.append("file", blob, file.name);
+        } else {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          form.append("file", file as any);
+        }
         if (caption) form.append("caption", caption);
         if (mediaGroupId) form.append("media_group_id", mediaGroupId);
         return await xhrUpload(url, form, token);

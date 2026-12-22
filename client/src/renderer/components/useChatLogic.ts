@@ -43,6 +43,8 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
   const [showEmoji, setShowEmoji] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [showPollModal, setShowPollModal] = useState(false);
+  // Оверлей записи кружка (components/CircleRecorder)
+  const [showCircle, setShowCircle] = useState(false);
   const [polls, setPolls] = useState<Record<number, PollOut>>({});
   const [pins, setPins] = useState<PinOut[]>([]);
   const [showPinsList, setShowPinsList] = useState(false);
@@ -1117,6 +1119,7 @@ export function useChatLogic({ chat, currentUser, pendingOpenSearch, pendingAddM
     handleTyping,
     sendMessage,
     sendFile,
+    showCircle, setShowCircle,
     queueFiles,
     handleFileInput,
     handleDrop,

@@ -19,6 +19,9 @@ import {
 
 import { Avatar } from "../../components/Avatar";
 import { Bubble } from "../../components/Bubble";
+import { CircleMessage, isCircleName } from "../../components/CircleMessage";
+import { CircleRecorder } from "../../components/CircleRecorder";
+import type { CircleFile } from "../../components/CircleCamera";
 import { ChevronLeftIcon, PhoneIcon, SearchIcon, SendIcon } from "../../components/icons";
 import { IconBtn } from "../../components/IconBtn";
 import { ScreenContainer } from "../../components/ScreenContainer";
@@ -204,6 +207,8 @@ export function ChatScreen({ navigation, route }: Props) {
   const recBusySinceRef = useRef(0);
   const [recording, setRecording] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
+  // Шторка записи кружка (components/CircleRecorder)
+  const [circleOpen, setCircleOpen] = useState(false);
   const recStartRef = useRef(0);
   // Highest message id the OTHER side has read — drives the ✓✓ indicator on
   // my own bubbles.
@@ -714,6 +719,20 @@ export function ChatScreen({ navigation, route }: Props) {
     }
   };
 
+  const openCircle = () => {
+    // Камера и микрофон заняты звонком — кружок не записать
+    if (call.inCall) {
+      setRecError("во время звонка кружок не записать");
+      return;
+    }
+    setRecError(null);
+    setCircleOpen(true);
+  };
+  const sendCircle = async (file: CircleFile) => {
+    setCircleOpen(false);
+    await doUpload(file);
+  };
+
   const copyMessage = async (text: string) => {
     if (!text) return;
     await Clipboard.setStringAsync(text);
@@ -1071,9 +1090,11 @@ export function ChatScreen({ navigation, route }: Props) {
             }
           }
           const audio = isAudio(m.file_url) ? fileUrl(m.file_url) : null;
-          const video = !audio && isVideo(m.file_url) ? fileUrl(m.file_url) : null;
-          const img = !audio && !video && isImage(m.file_url) ? fileUrl(m.file_url) : null;
-          const text = m.content ?? (m.file_url && !img && !audio && !video ? `📎 ${m.file_name ?? "файл"}` : "");
+          // Кружок — по имени файла (circle_<ts>.mp4|webm), раньше видео
+          const circle = !audio && isCircleName(m.file_name) && m.file_url ? fileUrl(m.file_url) : null;
+          const video = !audio && !circle && isVideo(m.file_url) ? fileUrl(m.file_url) : null;
+          const img = !audio && !video && !circle && isImage(m.file_url) ? fileUrl(m.file_url) : null;
+          const text = m.content ?? (m.file_url && !img && !audio && !video && !circle ? `📎 ${m.file_name ?? "файл"}` : "");
           const isHighlighted = highlightMsgId === m.id;
           return (
             <SwipeableMessage key={m.id} onReply={() => beginReply(m)}>
@@ -1116,7 +1137,8 @@ export function ChatScreen({ navigation, route }: Props) {
                 text={text}
                 imageUri={img}
                 media={
-                  audio ? <VoiceMessage uri={audio} mine={mine} />
+                  circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
+                    : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage
                         name={m.file_name}
@@ -1151,7 +1173,8 @@ export function ChatScreen({ navigation, route }: Props) {
                 text={text}
                 imageUri={img}
                 media={
-                  audio ? <VoiceMessage uri={audio} mine={mine} />
+                  circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
+                    : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage
                         name={m.file_name}
@@ -1290,6 +1313,7 @@ export function ChatScreen({ navigation, route }: Props) {
               recording={recording}
               onStopRecording={(send) => stopRecording(send)}
               onStartRecording={startRecording}
+              onCircle={openCircle}
               onSend={send}
               isNotes={!!isNotes}
               onReminder={() => setShowReminderSheet(true)}
@@ -1539,8 +1563,24 @@ export function ChatScreen({ navigation, route }: Props) {
               <SendIcon color={theme.colors.accentText} />
             </Pressable>
           ) : (
+            <>
+            <Pressable
+              onPress={openCircle}
+              accessibilityLabel="Кружок"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: theme.radius.md,
+                backgroundColor: theme.colors.bgElev,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ fontSize: 18 }}>📹</Text>
+            </Pressable>
             <Pressable
               onPress={startRecording}
+              accessibilityLabel="Голосовое"
               style={{
                 width: 40,
                 height: 40,
@@ -1552,6 +1592,7 @@ export function ChatScreen({ navigation, route }: Props) {
             >
               <Text style={{ fontSize: 18 }}>🎤</Text>
             </Pressable>
+            </>
           )}
         </View>
           </>
@@ -1647,6 +1688,7 @@ export function ChatScreen({ navigation, route }: Props) {
         </Pressable>
       </Modal>
 
+      <CircleRecorder visible={circleOpen} onCancel={() => setCircleOpen(false)} onDone={sendCircle} />
       {isNotes && (
         <ReminderSheet
           visible={showReminderSheet}

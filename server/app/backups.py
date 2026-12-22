@@ -179,10 +179,12 @@ async def run_backup() -> None:
 # Раз в сутки (после дампа) докладываем на тот же WebDAV всё, чего там ещё
 # нет или что отличается размером: uploads/<каталог>/<файл> →
 # <BACKUP_WEBDAV_URL>/uploads/<каталог>/<файл>. Удалённое НЕ удаляем
-# (это архив); apk (зеркало GitHub) и compendium (из репо) не копируем.
+# (это архив); apk (зеркало GitHub), compendium (из репо) и circles (срок
+# жизни 21 день) не копируем.
 # Файл читаем целиком (≤50 МБ): chunked PUT не все WebDAV принимают.
 # Восстановить: скачать /uploads/* с WebDAV обратно в том uploads.
-UPLOADS_SKIP_DIRS = {"apk", "compendium"}
+# circles — кружки живут 21 день (app/circles.py), в архив не копируем.
+UPLOADS_SKIP_DIRS = {"apk", "compendium", "circles"}
 UPLOADS_SYNC_STATE = BACKUP_DIR / "uploads-sync.json"
 
 

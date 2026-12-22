@@ -24,6 +24,7 @@ export function splitPreviewIcon(text: string): { icon: IconName | null; rest: s
 export function filePreview(name: string | null | undefined): string {
   if (!name) return "📎 Файл";
   if (/^voice_\d+\.(m4a|mp3|ogg|opus|webm|aac)$/i.test(name)) return "🎤 Голосовое";
+  if (/^circle_\d+\.(mp4|webm|mov|m4v)$/i.test(name)) return "🎬 Кружок";
   if (/\.(jpg|jpeg|png|gif|webp)$/i.test(name)) return "🖼 Фото";
   if (/\.(mp4|mov|m4v|mkv|webm|3gp)$/i.test(name)) return "🎬 Видео";
   if (/\.(m4a|mp3|ogg|opus|wav|aac|flac)$/i.test(name)) return `🎵 ${name}`;

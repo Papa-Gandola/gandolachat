@@ -76,6 +76,9 @@ class MessageOut(BaseModel):
     media_group_id: str | None = None
     # Кого упомянули (user_id): `@ник`, `@все`, ответ на сообщение
     mentions: list[int] = []
+    # Кружок (circle_*), файл которого уже удалён по сроку — клиенты рисуют
+    # плитку «Всё куку» вместо круга (app/circles.py)
+    file_expired: bool = False
 
     model_config = {"from_attributes": True}
 

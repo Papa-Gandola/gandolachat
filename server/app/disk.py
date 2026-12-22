@@ -37,10 +37,11 @@ def log_health() -> None:
         root.mkdir(parents=True, exist_ok=True)
         used = dir_size(root)
         files = dir_size(root / "files")
+        circles = dir_size(root / "circles")
         du = shutil.disk_usage(root)
         warn = " ← МЕСТО КОНЧАЕТСЯ" if du.free < FREE_WARN_BYTES else ""
         print(
-            f"[disk] uploads {used / GB:.2f} GB (вложения {files / GB:.2f} GB), "
+            f"[disk] uploads {used / GB:.2f} GB (вложения {files / GB:.2f} GB, кружки {circles / GB:.2f} GB), "
             f"свободно {du.free / GB:.1f} из {du.total / GB:.1f} GB{warn}"
         )
     except Exception as e:  # диагностика не должна ронять старт

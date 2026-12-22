@@ -8,6 +8,7 @@ import aiofiles
 import uuid
 from app.database import get_db
 from app.markers import humanize
+from app import circles
 from app.mentions import extract_mentions, unread_mention_counts
 from app.models import Chat, User, Message, Reaction, chat_members, read_receipts
 from app.schemas import ChatOut, UserOut, MessageOut, CreateGroupChat, AddMember, ChatStats, UpdateChat
@@ -57,6 +58,7 @@ def _message_out(msg: Message) -> MessageOut:
         created_at=msg.created_at,
         media_group_id=msg.media_group_id,
         mentions=list(msg.mention_ids or []),
+        file_expired=circles.file_expired(msg.file_url),
     )
 
 
@@ -589,11 +591,13 @@ async def upload_file(
     if chat.is_group and not chat.allow_all_write and chat.created_by != current_user.id:
         raise HTTPException(403, "Только создатель может писать в этот канал")
 
-    upload_dir = Path(settings.UPLOAD_DIR) / "files"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
     # Имя может не прийти (multipart без filename) — не падать в 500.
     original_name = file.filename or "file.bin"
+    # Кружки — в свой каталог: у них срок жизни и нет офсайта (app/circles.py)
+    sub_dir = circles.CIRCLES_DIR if circles.is_circle_name(original_name) else "files"
+    upload_dir = Path(settings.UPLOAD_DIR) / sub_dir
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
     ext = original_name.rsplit(".", 1)[-1] if "." in original_name else "bin"
     filename = f"{uuid.uuid4()}.{ext}"
     path = upload_dir / filename
@@ -637,7 +641,7 @@ async def upload_file(
     msg = Message(
         chat_id=chat_id,
         sender_id=current_user.id,
-        file_url=f"/uploads/files/{filename}",
+        file_url=f"/uploads/{sub_dir}/{filename}",
         file_name=original_name,
         content=clean_caption or None,
         media_group_id=(media_group_id[:40] if media_group_id else None),
@@ -703,6 +707,8 @@ def _file_preview(name: str) -> str:
     low = name.lower()
     if _re_mod.match(r"^voice_\d+\.", low):
         return "🎤 Голосовое"
+    if circles.is_circle_name(low):
+        return "🎬 Кружок"
     if _re_mod.search(r"\.(jpe?g|png|gif|webp|bmp|heic)$", low):
         return "🖼 Фото"
     if _re_mod.search(r"\.(mp4|mov|m4v|webm|mkv|3gp)$", low):
