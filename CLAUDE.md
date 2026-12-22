@@ -1869,7 +1869,18 @@ Swipeable, они перехватывают касания у нативных 
 модуля (наполняют `checkForUpdates` по кнопке, `noteApkInfo` из окна
 «обнови меня» и `loadLastCheck` — время и найденный APK переживают
 перезапуск в secureStorage `gandola.updates.lastCheck`, найденная сборка
-перепроверяется по build > своего). Экран: крупная версия, «сборка N ·
+перепроверяется по build > своего). **Своя версия и сборка — из
+`expo-application`** (`Application.nativeApplicationVersion/
+nativeBuildVersion`, фолбэк на Constants; с 22.12): expo-constants в
+SDK 57 на Android `nativeAppVersion`/`nativeBuildVersion` НЕ отдаёт
+(их нет в ConstantsService.kt, в типах deprecated) — с 0.9.0 по 22.12
+телефон «не знал» свою сборку: крупная версия на экране была версией
+OTA-кода (`expoConfig.version`), строки «сборка N» не было, а «обнови
+меня» и плашка «есть новая сборка» молчали у всех (заметил хозяин
+22.12: после OTA показалось «0.9.3», хотя стоял APK 11 без новой
+иконки). expo-application в APK есть через expo-notifications
+(автолинк), поэтому фикс уехал по OTA; в package.json не добавлен
+нарочно — его правка = ещё один APK. Экран: крупная версия, «сборка N ·
 runtime R · канал C», две карточки-пояснения (Код по воздуху:
 «встроенный в сборку» либо дата+7 символов updateId; Сборка APK),
 «Проверить сейчас» → `checkForUpdateAsync` → `fetchUpdateAsync` →
