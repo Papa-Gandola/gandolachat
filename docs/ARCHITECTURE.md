@@ -565,7 +565,10 @@ drop_call_socket`, `broadcast_to_chat(chat_id, msg, exclude_user)`
   ложится в `uploads/circles/` (не в `files/`), живёт `CIRCLE_TTL_DAYS`=21
   (джоба `cleanup_expired_circles` раз в 6 ч, по mtime); сообщение
   остаётся, `MessageOut.file_expired=true` → клиенты рисуют плитку
-  «Всё куку». Каталог не копируется в офсайт.
+  «Всё куку». Каталог не копируется в офсайт. При загрузке сервер делает
+  кадр-превью `<uuid>.jpg` рядом с видео (PyAV, третий кадр, поворот по
+  display matrix, квадрат 320) → `MessageOut.poster_url`; старые кружки
+  догоняет `backfill_posters` при старте, постер удаляется вместе с видео.
 - **`notes.py`** — Заметки (`Chat.is_notes`, один участник, лениво) +
   напоминания: карточка `/reminder {json}` в Заметках (клиенты рендерят её
   **только** в is_notes-чате — анти-спуф), джоба раз в 30 с: срок → «⏰

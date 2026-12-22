@@ -59,6 +59,7 @@ def _message_out(msg: Message) -> MessageOut:
         media_group_id=msg.media_group_id,
         mentions=list(msg.mention_ids or []),
         file_expired=circles.file_expired(msg.file_url),
+        poster_url=circles.poster_url(msg.file_url),
     )
 
 
@@ -626,6 +627,11 @@ async def upload_file(
         # Перебор лимита ИЛИ оборвавшаяся загрузка — огрызок на диске не нужен
         path.unlink(missing_ok=True)
         raise
+
+    # Кружок: кадр-превью рядом с видео (клиенты показывают его вместо
+    # чёрного круга до тапа); ошибка декодирования загрузку не роняет
+    if sub_dir == circles.CIRCLES_DIR:
+        await circles.make_poster(path)
 
     # Карточки компендиума создаёт только поллер — /quest_card в подписи файла
     # отрисовался бы как настоящая ачивка (тот же щит, что в WS-обработчике).

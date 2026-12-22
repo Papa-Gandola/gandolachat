@@ -1159,7 +1159,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 imageUri={img}
                 bare={!!circle && !text}
                 media={
-                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} expired={!!m.file_expired} mine={mine} />
+                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} poster={fileUrl(m.poster_url)} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage
@@ -1196,7 +1196,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 imageUri={img}
                 bare={!!circle && !text}
                 media={
-                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} expired={!!m.file_expired} mine={mine} />
+                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} poster={fileUrl(m.poster_url)} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage

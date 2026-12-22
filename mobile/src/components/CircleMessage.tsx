@@ -35,11 +35,13 @@ interface Props {
   id: string;
   chatId: number;
   uri: string;
+  /** кадр-превью с сервера — вместо чёрного круга до тапа */
+  poster?: string | null;
   expired?: boolean;
   mine: boolean;
 }
 
-export function CircleMessage({ id, chatId, uri, expired, mine }: Props) {
+export function CircleMessage({ id, chatId, uri, poster, expired, mine }: Props) {
   const theme = useTheme();
   const st = useCircleState();
   const active = st.id === id;
@@ -107,6 +109,9 @@ export function CircleMessage({ id, chatId, uri, expired, mine }: Props) {
         justifyContent: "center",
       }}
     >
+      {poster && (!active || floating) ? (
+        <Image source={{ uri: poster }} style={{ position: "absolute", left: 0, top: 0, width: size, height: size }} resizeMode="cover" />
+      ) : null}
       {active && !floating && st.player ? <CircleVideo player={st.player} size={size} paused={st.paused} resumeAt={st.time} /> : null}
       {!active || floating || st.paused ? (
         <View
@@ -114,7 +119,7 @@ export function CircleMessage({ id, chatId, uri, expired, mine }: Props) {
             width: 56,
             height: 56,
             borderRadius: 28,
-            backgroundColor: !active && mine ? "rgba(255,255,255,0.18)" : !active ? theme.colors.bgElevH : "rgba(0,0,0,0.45)",
+            backgroundColor: poster || active ? "rgba(0,0,0,0.45)" : mine ? "rgba(255,255,255,0.18)" : theme.colors.bgElevH,
             alignItems: "center",
             justifyContent: "center",
           }}

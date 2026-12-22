@@ -257,7 +257,7 @@ export default function V2ChatArea(props: Props) {
                      onDragStart={(e) => e.dataTransfer.setData("gandola/internal-image", "1")} onClick={() => setPreviewImage(getFileUrl(msg.file_url!))}
                      onContextMenu={(e) => openImgCtxMenu(e, getFileUrl(msg.file_url!), msg.file_name || "image")} />
               ) : isCircleName(msg.file_name) ? (
-                <CircleMessage src={getFileUrl(msg.file_url)} expired={!!msg.file_expired} accent={t.accent} />
+                <CircleMessage src={getFileUrl(msg.file_url)} poster={msg.poster_url ? getFileUrl(msg.poster_url) : null} expired={!!msg.file_expired} accent={t.accent} />
               ) : isAudio(msg.file_url) || isVoiceName(msg.file_name) ? (
                 <VoicePlayer src={getFileUrl(msg.file_url)} name={msg.file_name} voice={isVoiceName(msg.file_name)} isNeo={t.mono} />
               ) : isVideo(msg.file_url) ? (

@@ -196,6 +196,8 @@ export interface MessageOut {
   reactions?: Array<{ emoji: string; user_id: number }>;
   // Кружок, файл которого удалён по сроку (21 день) — клиент рисует плитку
   file_expired?: boolean;
+  /** кадр-превью кружка `/uploads/circles/<uuid>.jpg` (сервер, app/circles.py) */
+  poster_url?: string | null;
 }
 
 export interface ChatOut {
