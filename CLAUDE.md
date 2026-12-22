@@ -1542,6 +1542,26 @@ addEventListener): `scripts/patch-webrtc-types.js` в postinstall
 докладывает d.ts из src (только для tsc, сборке всё равно). `npx expo
 install` здесь НЕ работает (api.expo.dev закрыт прокси, «Host not i…») —
 матрицу версий берём из `npm pack expo@57` → `bundledNativeModules.json`.
+**Новый интерфейс мобилки (v2, 18.12 — хозяин «давай упоминания и
+мобилка», план в 4 PR: каркас → переписка → Гандолиум → уведомления)**:
+тумблер «Новый интерфейс» (`services/ui.ts`, ключ `gandola.ui`, читается
+до первого рендера; тумблер в Settings и строкой в классическом «Я»),
+код `src/v2/` — порт десктопного v2 на RN: `theme.ts` (Lagoon/Neo),
+`classicTheme.ts` (при v2 тема «Discord» для классических экранов =
+палитра Lagoon через ThemeProvider — переписка/Гандолиум/покер сидят в
+одной палитре с оболочкой), `iconPaths.ts` (КОПИЯ десктопных
+`ICON_PATHS` — править оба) + `Icon.tsx`, `primitives.tsx`,
+`shellStore.ts` (бейдж непрочитанных из useChats, полоса газа из
+`/compendium/me`), `V2TabBar`, `V2Header`, `V2ChatsPane`/`V2ChatRow`
+(чипы Все/Непрочит./@ мне/Группы/ЛС, заявки админу на месте, FAB),
+`V2MeScreen` (карточка профиля с правкой шторкой, уровень/газ/место,
+невидимка, меню настроек) + `V2ProfileSubScreens` (Steam, пароль —
+классические секции, экспортированы из MyProfileScreen). Ловушка: после
+тумблера стек «Я» остаётся на Settings — MyProfile под ним уже новый.
+Проверка: scratchpad `pw/mobile_v2.js` (35 проверок: тумблер, таб-бар с
+бейджем, фильтры, Lagoon у классического чата, «Я» с правкой статуса и
+подэкранами, Neo, заявка у админа, персистентность, обратно в классику,
+широкий экран), `pw/mv2_shot_gandolium.js`.
 Табы: ЧАТЫ / ГАНДОЛИУМ / Я. Экраны: chats/* (ChatScreen рендерит маркеры
 карточек, PokerScreen — закрытые карты соперника с его рубашкой через
 `components/CardBack.tsx`), compendium/CompendiumScreen (полный: задания с

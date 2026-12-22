@@ -17,6 +17,7 @@ import { ProfileStackParamList } from "../../navigation/types";
 import { apiErrorMessage, authApi, userApi } from "../../services/api";
 import { useAuth } from "../../services/AuthContext";
 import { myVersion, useUpdateBadge } from "../../services/updates";
+import { setUi, useUi } from "../../services/ui";
 import { useTheme, useThemeControls } from "../../theme";
 
 type Props = NativeStackScreenProps<ProfileStackParamList, "MyProfile">;
@@ -26,6 +27,7 @@ export function MyProfileScreen({ navigation }: Props) {
   const theme = useTheme();
   const auth = useAuth();
   const { themeId, setThemeId } = useThemeControls();
+  const ui = useUi();
   const u = auth.user;
   const initial = (u?.username?.[0] ?? "?").toUpperCase();
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -133,6 +135,14 @@ export function MyProfileScreen({ navigation }: Props) {
           label="Тема"
           value={themeId === "neo" ? "neo venezia" : "discord"}
           onPress={() => setThemeId(themeId === "neo" ? "discord" : "neo")}
+        />
+        {/* Новый интерфейс (редизайн по макету дизайнера) — тумблер, как на
+            десктопе; выключен — прежний вид */}
+        <SettingsRow
+          theme={theme}
+          label="Новый интерфейс"
+          value={ui === "v2" ? "вкл" : "выкл"}
+          onPress={() => setUi(ui === "v2" ? "classic" : "v2")}
         />
         <SettingsRow theme={theme} label="Все настройки" value="" onPress={() => navigation.navigate("Settings")} />
         {/* Экран «Обновления» (вариант C из эскизов): версия, что стоит,
@@ -297,7 +307,7 @@ function EditableRow({
   );
 }
 
-function DotaSection({ theme }: { theme: ThemeT }) {
+export function DotaSection({ theme }: { theme: ThemeT }) {
   const auth = useAuth();
   const u = auth.user;
   const linked = !!u?.dota_account_id;
@@ -450,7 +460,7 @@ function DotaSection({ theme }: { theme: ThemeT }) {
 // Тумблер Web Push — только в вебе (PWA). Первичное включение обязано идти
 // от жеста пользователя (правило iOS для requestPermission), поэтому кнопка,
 // а не авто-подписка.
-function WebPushRow({ theme }: { theme: ThemeT }) {
+export function WebPushRow({ theme }: { theme: ThemeT }) {
   const [state, setState] = useState<import("../../services/webPush").WebPushState | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -488,7 +498,7 @@ function WebPushRow({ theme }: { theme: ThemeT }) {
   return <SettingsRow theme={theme} label={label} value={busy ? "…" : value} onPress={toggle} />;
 }
 
-function PasswordChange({ theme }: { theme: ThemeT }) {
+export function PasswordChange({ theme }: { theme: ThemeT }) {
   const [open, setOpen] = useState(false);
   const [oldp, setOldp] = useState("");
   const [newp, setNewp] = useState("");

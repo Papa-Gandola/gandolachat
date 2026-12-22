@@ -1,6 +1,8 @@
 import * as SecureStore from "../services/secureStorage";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 
+import { useUi } from "../services/ui";
+import { lagoonClassicTheme } from "../v2/classicTheme";
 import { defaultTheme, ThemeContext, THEMES } from "./index";
 import { ThemeId } from "./types";
 
@@ -12,6 +14,9 @@ interface Props {
 
 export function ThemeProvider({ children }: Props) {
   const [themeId, setThemeIdState] = useState<ThemeId>(defaultTheme.id);
+  // Новый интерфейс: «Discord» = палитра Lagoon и для классических экранов
+  // (см. v2/classicTheme.ts), Neo — та же
+  const ui = useUi();
 
   useEffect(() => {
     (async () => {
@@ -28,14 +33,14 @@ export function ThemeProvider({ children }: Props) {
 
   const value = useMemo(
     () => ({
-      theme: THEMES[themeId],
+      theme: ui === "v2" && themeId === "discord" ? lagoonClassicTheme : THEMES[themeId],
       themeId,
       setThemeId: (id: ThemeId) => {
         setThemeIdState(id);
         SecureStore.setItemAsync(STORAGE_KEY, id).catch(() => {});
       },
     }),
-    [themeId],
+    [themeId, ui],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
