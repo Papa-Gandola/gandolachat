@@ -1127,7 +1127,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
       <form onSubmit={sendMessage} style={{ ...s.inputBar, position: "relative", ...(chat.is_group && chat.allow_all_write === false && chat.created_by !== currentUser.id ? { display: "none" } : {}) }}>
         {mentionQuery != null && <MentionPopup items={mentionItems} index={mentionIndex} onPick={insertMention} onHover={setMentionIndex} isNeo={isNeo} />}
         <button type="button" style={s.attachBtn} onClick={() => fileRef.current?.click()} title="Прикрепить файл"><Icon name="clip" size={18} /></button>
-        <button type="button" style={s.attachBtn} onClick={() => setShowCircle(true)} title="Кружок"><Icon name="cam" size={18} /></button>
+        <button type="button" style={s.attachBtn} onClick={() => setShowCircle(true)} title="Кружок"><Icon name="circle-video" size={18} /></button>
         {!chat.is_notes && (
           <button type="button" style={s.attachBtn} onClick={() => setShowPollModal(true)} title="Опрос"><Icon name="poll" size={18} /></button>
         )}

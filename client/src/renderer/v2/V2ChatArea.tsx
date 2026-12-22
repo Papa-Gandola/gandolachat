@@ -601,7 +601,7 @@ export default function V2ChatArea(props: Props) {
                 />
                 <div style={{ display: "flex", alignItems: "center", padding: "0 4px 3px", gap: 2 }}>
                   <Btn t={t} size="sm" icon="smile" title="Эмодзи" onClick={() => setShowEmoji(!showEmoji)} />
-                  <Btn t={t} size="sm" icon="cam" title="Кружок" onClick={() => setShowCircle(true)} />
+                  <Btn t={t} size="sm" icon="circle-video" title="Кружок" onClick={() => setShowCircle(true)} />
                   {!chat.is_notes && <Btn t={t} size="sm" icon="poll" title="Опрос" onClick={() => setShowPollModal(true)} />}
                   {chat.is_notes && <Btn t={t} size="sm" icon="bell" title="Напоминание" onClick={() => setShowReminderModal(true)} />}
                 </div>

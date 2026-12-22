@@ -48,6 +48,7 @@ import { wsService } from "../../services/ws";
 import { useUi } from "../../services/ui";
 import { useTheme } from "../../theme";
 import { V2Bubble } from "../../v2/chat/V2Bubble";
+import { Icon } from "../../v2/Icon";
 import { V2AttachChips, V2ComposeContext, V2Composer, V2LiveBar, V2MentionChips, V2Notice, V2PinBar } from "../../v2/chat/V2ChatBars";
 import { V2ChatHeader } from "../../v2/chat/V2ChatHeader";
 import { useV2Theme } from "../../v2/theme";
@@ -1576,7 +1577,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 justifyContent: "center",
               }}
             >
-              <Text style={{ fontSize: 18 }}>📹</Text>
+              <Icon name="circle-video" size={20} color={theme.colors.ink} />
             </Pressable>
             <Pressable
               onPress={startRecording}

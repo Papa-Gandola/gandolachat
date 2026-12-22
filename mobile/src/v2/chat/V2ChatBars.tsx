@@ -128,7 +128,7 @@ export function V2Composer({ t, draft, onChangeText, attachOpen, onToggleAttach,
         <Btn t={t} kind="primary" icon="send" label="Отправить" onPress={onSend} style={{ borderRadius: round }} />
       ) : (
         <>
-          {onCircle ? <Btn t={t} kind="soft" icon="cam" label="Кружок" onPress={onCircle} color={t.accent} style={{ borderRadius: round }} /> : null}
+          {onCircle ? <Btn t={t} kind="soft" icon="circle-video" label="Кружок" onPress={onCircle} color={t.accent} style={{ borderRadius: round }} /> : null}
           <Btn t={t} kind="soft" icon="mic" label="Голосовое" onPress={onStartRecording} color={t.accent} style={{ borderRadius: round }} />
         </>
       )}

@@ -9,6 +9,8 @@ export const ICON_PATHS = {
   send: '<path d="M4 12 20 4l-4 16-4-7z"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   "mic-off": '<path d="M15 9.5V6a3 3 0 0 0-6 0v1M9 11a3 3 0 0 0 5.2 2M5 11a7 7 0 0 0 11 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/>',
+  // кружок (видеосообщение): камера в круге
+  "circle-video": '<circle cx="12" cy="12" r="9"/><rect x="7.5" y="9.5" width="7" height="5.5" rx="1.2"/><path d="m14.5 11.3 2.5-1.5v4.4l-2.5-1.5"/>',
   cam: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/>',
   "cam-off": '<path d="m16 11 5-3v8l-5-3M16 14v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1M10 7h4a2 2 0 0 1 2 2v1M4 4l16 16"/>',
   spk: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',

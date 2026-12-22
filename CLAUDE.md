@@ -454,8 +454,9 @@ print-логи видны в `docker compose logs` с опозданием (не
   `data-circle=idle|playing|expired` для тестов) + `CircleRecorder.tsx`
   (оверлей: круглое превью с вебки — камера/микрофон из `gandola-devices`,
   MediaRecorder webm 480p ~600 кбит/с, `CIRCLE_MAX_SEC`=30, Esc —
-  отмена capture-слушателем, чтобы Main не закрыл чат; кнопка `cam`
-  «Кружок» рядом со скрепкой в классике и в строке под полем в v2;
+  отмена capture-слушателем, чтобы Main не закрыл чат; кнопка `circle-video`
+  (камера в круге, иконка в обоих наборах — хозяин 22.12 «в стиле чата, а
+  не 📹») «Кружок» рядом со скрепкой в классике и в строке под полем в v2;
   `useChatLogic.showCircle` + `sendFile`); мобилка
   `components/CircleMessage.tsx` (expo-video монтируется ТОЛЬКО на время
   проигрывания, `surfaceType="textureView"`, один на ленту; на вебе
@@ -466,8 +467,9 @@ print-логи видны в `docker compose logs` с опозданием (не
   `CircleCamera.web.tsx` (getUserMedia + MediaRecorder, `<video>` через
   React.createElement как в webrtc-стабе); **превью на нативе — CameraX
   PreviewView = SurfaceView, скруглением родителя не режется → круг
-  МАСКОЙ (SVG evenodd цвета фона поверх квадрата)**; кнопка 📹 перед 🎤
-  в классике, `Btn cam` «Кружок» в `V2Composer` (`onCircle`); во время
+  МАСКОЙ (SVG evenodd цвета фона поверх квадрата)**; кнопка `circle-video` перед 🎤
+  в классике (единственная линейная иконка среди эмодзи-кнопок классики),
+  `Btn circle-video` «Кружок» в `V2Composer` (`onCircle`); во время
   звонка не записать (`call.inCall` → строка ошибки микрофона). Попутно
   **PWA-загрузка файлов починена**: браузерный FormData RN-часть
   `{uri,name,type}` превращал в строку — `uploadFileImpl` на вебе кладёт
