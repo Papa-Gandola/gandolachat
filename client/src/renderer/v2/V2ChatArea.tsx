@@ -10,6 +10,8 @@ import { bubbleStyle } from "../components/cosmetics";
 import { filePreview, markerPreview } from "../services/markers";
 import { VoicePlayer } from "../components/VoicePlayer";
 import { VideoPlayer } from "../components/VideoPlayer";
+import { CircleMessage, isCircleName } from "../components/CircleMessage";
+import { CircleRecorder } from "../components/CircleRecorder";
 import Icon from "../components/Icon";
 import { Emoji, PreviewText } from "../components/Emoji";
 import { V2Theme, v2Label } from "./theme";
@@ -53,6 +55,7 @@ export default function V2ChatArea(props: Props) {
     text, setText, loading, searchQuery, setSearchQuery, searchResults, setSearchResults, editingMsg, setEditingMsg,
     replyTo, setReplyTo, contextMenu, setContextMenu, showSearch, setShowSearch, dragOver, setDragOver, dragCounterRef,
     showEmoji, setShowEmoji, showReminderModal, setShowReminderModal, showPollModal, setShowPollModal, polls, setPolls,
+    showCircle, setShowCircle, sendFile,
     pins, showPinsList, setShowPinsList, previewImage, setPreviewImage, imgCtxMenu, setImgCtxMenu, onlineUserIds,
     reactions, showReactionPicker, setShowReactionPicker, forwardMsg, setForwardMsg, readBy, dotaReady, chatMuted, setChatMuted,
     sendFlash, highlightMsgId, pendingAttachments, setPendingAttachments, uploadingPack, otherLastSeenAt,
@@ -249,6 +252,8 @@ export default function V2ChatArea(props: Props) {
                 <img src={getFileUrl(msg.file_url)} alt={msg.file_name || "image"} style={{ maxWidth: 360, maxHeight: 280, borderRadius: t.r.md, display: "block", cursor: "pointer", marginTop: msg.content ? 6 : 0 }}
                      onDragStart={(e) => e.dataTransfer.setData("gandola/internal-image", "1")} onClick={() => setPreviewImage(getFileUrl(msg.file_url!))}
                      onContextMenu={(e) => openImgCtxMenu(e, getFileUrl(msg.file_url!), msg.file_name || "image")} />
+              ) : isCircleName(msg.file_name) ? (
+                <CircleMessage src={getFileUrl(msg.file_url)} expired={!!msg.file_expired} accent={t.accent} />
               ) : isAudio(msg.file_url) || isVoiceName(msg.file_name) ? (
                 <VoicePlayer src={getFileUrl(msg.file_url)} name={msg.file_name} voice={isVoiceName(msg.file_name)} isNeo={t.mono} />
               ) : isVideo(msg.file_url) ? (
@@ -596,6 +601,7 @@ export default function V2ChatArea(props: Props) {
                 />
                 <div style={{ display: "flex", alignItems: "center", padding: "0 4px 3px", gap: 2 }}>
                   <Btn t={t} size="sm" icon="smile" title="Эмодзи" onClick={() => setShowEmoji(!showEmoji)} />
+                  <Btn t={t} size="sm" icon="circle-video" title="Кружок" onClick={() => setShowCircle(true)} />
                   {!chat.is_notes && <Btn t={t} size="sm" icon="poll" title="Опрос" onClick={() => setShowPollModal(true)} />}
                   {chat.is_notes && <Btn t={t} size="sm" icon="bell" title="Напоминание" onClick={() => setShowReminderModal(true)} />}
                 </div>
@@ -614,6 +620,7 @@ export default function V2ChatArea(props: Props) {
         )}
       </div>
 
+      {showCircle && <CircleRecorder accent={t.accent} isNeo={t.mono} onCancel={() => setShowCircle(false)} onDone={(f) => { setShowCircle(false); void sendFile(f); }} />}
       {showPollModal && <PollComposeModal isNeo={t.mono} onClose={() => setShowPollModal(false)} onCreate={async (data) => { const res = await pollsApi.create(chat.id, data); setPolls((prev) => ({ ...prev, [res.data.id]: res.data })); setShowPollModal(false); }} />}
       {showReminderModal && <ReminderModal isNeo={t.mono} onClose={() => setShowReminderModal(false)} />}
     </div>

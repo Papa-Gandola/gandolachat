@@ -33,6 +33,7 @@ function colorFor(id: number): string {
 // (голосовое/фото/видео — словом, остальное — именем файла).
 export function filePreview(name: string): string {
   if (/^voice_\d+\./i.test(name)) return "🎤 Голосовое";
+  if (/^circle_\d+\./i.test(name)) return "🎬 Кружок";
   if (/\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(name)) return "🖼 Фото";
   if (/\.(mp4|mov|m4v|webm|mkv|3gp)$/i.test(name)) return "🎬 Видео";
   return `📎 ${name}`;

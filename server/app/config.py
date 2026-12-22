@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     MAX_FILE_SIZE_MB: int = 50
     MESSAGE_TTL_DAYS: int = 2
+    # Срок жизни ФАЙЛА кружка (видеосообщения, app/circles.py); само
+    # сообщение вечное. Хозяин 22.12: 21 день.
+    CIRCLE_TTL_DAYS: int = 21
     # === Компендиум / Steam ===
     # OpenDota works without a key (free tier: 2000 calls/day) — the key slot
     # is here for the day the chat outgrows that. STEAM_API_KEY is optional

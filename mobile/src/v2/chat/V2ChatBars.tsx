@@ -96,9 +96,9 @@ export function V2Notice({ t, color, children, onPress }: { t: V2Theme; color: s
 }
 
 // Композер: «+», поле-пилюля, ⏰ (Заметки), отправить / микрофон / запись
-export function V2Composer({ t, draft, onChangeText, attachOpen, onToggleAttach, uploading, recording, onStopRecording, onStartRecording, onSend, isNotes, onReminder }: {
+export function V2Composer({ t, draft, onChangeText, attachOpen, onToggleAttach, uploading, recording, onStopRecording, onStartRecording, onCircle, onSend, isNotes, onReminder }: {
   t: V2Theme; draft: string; onChangeText: (v: string) => void; attachOpen: boolean; onToggleAttach: () => void; uploading: boolean;
-  recording: boolean; onStopRecording: (send: boolean) => void; onStartRecording: () => void; onSend: () => void; isNotes: boolean; onReminder: () => void;
+  recording: boolean; onStopRecording: (send: boolean) => void; onStartRecording: () => void; onCircle?: () => void; onSend: () => void; isNotes: boolean; onReminder: () => void;
 }) {
   const round = t.mono ? t.r.md : 18;
   return (
@@ -127,7 +127,10 @@ export function V2Composer({ t, draft, onChangeText, attachOpen, onToggleAttach,
       ) : draft.trim() ? (
         <Btn t={t} kind="primary" icon="send" label="Отправить" onPress={onSend} style={{ borderRadius: round }} />
       ) : (
-        <Btn t={t} kind="soft" icon="mic" label="Голосовое" onPress={onStartRecording} color={t.accent} style={{ borderRadius: round }} />
+        <>
+          {onCircle ? <Btn t={t} kind="soft" icon="circle-video" label="Кружок" onPress={onCircle} color={t.accent} style={{ borderRadius: round }} /> : null}
+          <Btn t={t} kind="soft" icon="mic" label="Голосовое" onPress={onStartRecording} color={t.accent} style={{ borderRadius: round }} />
+        </>
       )}
     </View>
   );

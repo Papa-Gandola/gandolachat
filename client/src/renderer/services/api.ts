@@ -70,6 +70,8 @@ export interface MessageOut {
   reply_to_content?: string | null;
   // Кого упомянули (`@ник`, `@все`, ответ на сообщение) — user_id, считает сервер
   mentions?: number[];
+  // Кружок, файл которого удалён по сроку (21 день) — плитка «Всё куку»
+  file_expired?: boolean;
   created_at: string;
   media_group_id?: string | null;
 }

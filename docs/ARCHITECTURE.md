@@ -561,6 +561,11 @@ drop_call_socket`, `broadcast_to_chat(chat_id, msg, exclude_user)`
 ### 6.9 Прочие модули
 
 - **`push.py`, `webpush.py`** — см. §11.
+- **`circles.py`** — «Кружки» (видеосообщения): файл `circle_<ts>.mp4|webm`
+  ложится в `uploads/circles/` (не в `files/`), живёт `CIRCLE_TTL_DAYS`=21
+  (джоба `cleanup_expired_circles` раз в 6 ч, по mtime); сообщение
+  остаётся, `MessageOut.file_expired=true` → клиенты рисуют плитку
+  «Всё куку». Каталог не копируется в офсайт.
 - **`notes.py`** — Заметки (`Chat.is_notes`, один участник, лениво) +
   напоминания: карточка `/reminder {json}` в Заметках (клиенты рендерят её
   **только** в is_notes-чате — анти-спуф), джоба раз в 30 с: срок → «⏰
@@ -1442,7 +1447,9 @@ Single-instance lock; `BrowserWindow` 1280×800 (мин. 900×600), frameless,
   Плеер голосовых `VoicePlayer.tsx` (voice_*.m4a и любое аудио по
   расширению; `duration=Infinity` у стримящегося m4a → «–:––»), видео
   `VideoPlayer.tsx` (`<video controls preload=metadata>`, ≤420×320,
-  одно играет разом). Шапка: «Столы» (`onOpenPoker`), мьют, поиск,
+  одно играет разом), кружки `CircleMessage.tsx` (круг 200, клик =
+  play/pause, ободок прогресса; `expired` — плитка «Всё куку») и запись
+  с вебки `CircleRecorder.tsx` (MediaRecorder webm, 30 с). Шапка: «Столы» (`onOpenPoker`), мьют, поиск,
   звонок; плашка созвона «В созвоне: …» с «Войти» / «Перейти сюда»
   (`takeOverCall`: сперва `call_end` своему другому устройству, ждёт
   состав без себя до 3 с, потом `joinOngoingCall`). Системные уведомления
@@ -1839,6 +1846,11 @@ iOS-натива нет.
   (упавший `prepare` портит объект навсегда), ретрай после
   `resetAudioSubsystem()`, busy-флаг со сторожком 6 с, клипы <800 мс
   выбрасываются, файл `voice_<ts>.m4a`.
+- Кружки (`components/CircleRecorder.tsx` + `CircleCamera.tsx` натив /
+  `CircleCamera.web.tsx` веб): 📹 перед 🎤, фронталка 480p до 30 с, файл
+  `circle_<ts>.mp4|webm`; в ленте `CircleMessage.tsx` — expo-video только
+  на время проигрывания, плитка «Всё куку», когда сервер удалил файл
+  (21 день). На вебе `uploadFile` кладёт в FormData настоящий Blob.
 - Заметки: ⏰ → `ReminderSheet` (пресеты +30 мин / +1 ч / +3 ч / завтра
   10:00 или день + ЧЧ:ММ, без нативных пикеров) → `notesApi.createReminder`
   + `scheduleLocalReminder`; карточка с отменой.
