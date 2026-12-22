@@ -229,7 +229,7 @@ export function UpdatesScreen({ navigation }: Props) {
           <Text style={{ color: theme.colors.inkMuted, fontSize: 18 }}>›</Text>
         </Pressable>
       </ScrollView>
-      <ChangelogModal visible={showChangelog} onClose={() => setShowChangelog(false)} />
+      <ChangelogModal full visible={showChangelog} onClose={() => setShowChangelog(false)} />
     </ScreenContainer>
   );
 }
