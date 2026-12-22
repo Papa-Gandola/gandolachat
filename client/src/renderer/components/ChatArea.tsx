@@ -684,7 +684,7 @@ export default function ChatArea({ chat, currentUser, onStartCall, activeCallUse
                           onClick={() => setPreviewImage(`${BASE_URL}${msg.file_url}`)}
                         />
                       ) : isCircleName(msg.file_name) ? (
-                        <CircleMessage src={`${BASE_URL}${msg.file_url}`} expired={!!msg.file_expired} accent="var(--accent)" />
+                        <CircleMessage src={`${BASE_URL}${msg.file_url}`} poster={msg.poster_url ? `${BASE_URL}${msg.poster_url}` : null} expired={!!msg.file_expired} accent="var(--accent)" />
                       ) : isAudio(msg.file_url) || isVoiceName(msg.file_name) ? (
                         <VoicePlayer
                           src={`${BASE_URL}${msg.file_url}`}

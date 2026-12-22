@@ -72,6 +72,8 @@ export interface MessageOut {
   mentions?: number[];
   // Кружок, файл которого удалён по сроку (21 день) — плитка «Всё куку»
   file_expired?: boolean;
+  /** кадр-превью кружка `/uploads/circles/<uuid>.jpg` (сервер, app/circles.py) */
+  poster_url?: string | null;
   created_at: string;
   media_group_id?: string | null;
 }

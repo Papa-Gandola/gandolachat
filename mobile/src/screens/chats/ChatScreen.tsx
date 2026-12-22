@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { AudioRecorder } from "expo-audio";
 import * as Clipboard from "expo-clipboard";
@@ -20,6 +21,7 @@ import {
 import { Avatar } from "../../components/Avatar";
 import { Bubble } from "../../components/Bubble";
 import { CircleMessage, isCircleName } from "../../components/CircleMessage";
+import { noteCircleScroll, setChatFocused, setCircleViewport, stopCircle } from "../../services/circlePlayback";
 import { CircleRecorder } from "../../components/CircleRecorder";
 import type { CircleFile } from "../../components/CircleCamera";
 import { ChevronLeftIcon, PhoneIcon, SearchIcon, SendIcon } from "../../components/icons";
@@ -99,6 +101,13 @@ export function ChatScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const call = useCall();
   const { chatId, name, userId, avatarUrl, allowAllWrite, createdBy, isNotes } = route.params;
+  // Кружок: пока этот чат в фокусе и кружок виден в ленте — играет в
+  // ленте, иначе плавающим (services/circlePlayback, CircleFloat)
+  const focused = useIsFocused();
+  useEffect(() => {
+    setChatFocused(Number(chatId), focused);
+    return () => setChatFocused(Number(chatId), false);
+  }, [chatId, focused]);
   const [showReminderSheet, setShowReminderSheet] = useState(false);
   // Параметры маршрута из пуша неполные: там только id и имя чата, а
   // peer_user_id у старых серверов — СВОЙ id получателя (сервер считал
@@ -730,6 +739,7 @@ export function ChatScreen({ navigation, route }: Props) {
     // Живой плеер голосового держит аудиосессию на части андроидов —
     // запись звука кружка (CameraX, mute=false) упала бы, как у голосовых
     unloadAllVoicePlayers();
+    stopCircle();
     setCircleOpen(true);
   };
   const sendCircle = async (file: CircleFile) => {
@@ -974,7 +984,14 @@ export function ChatScreen({ navigation, route }: Props) {
         contentContainerStyle={{ paddingVertical: 8 }}
         scrollEventThrottle={16}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        onLayout={() => {
+          // окно ленты в координатах экрана — активный кружок меряет по нему видимость
+          const sv = scrollRef.current as unknown as { getNativeScrollRef?: () => unknown; measureInWindow?: unknown } | null;
+          const node = (sv?.getNativeScrollRef?.() ?? sv) as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+          node?.measureInWindow?.((_x, y, _w, h) => setCircleViewport(y, y + h));
+        }}
         onScroll={(e) => {
+          noteCircleScroll();
           // Near the top → page in older history. maintainVisibleContentPosition
           // keeps the visible messages from jumping when we prepend.
           if (e.nativeEvent.contentOffset.y <= 40 && hasMore && !loading) {
@@ -1142,7 +1159,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 imageUri={img}
                 bare={!!circle && !text}
                 media={
-                  circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
+                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} poster={fileUrl(m.poster_url)} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage
@@ -1179,7 +1196,7 @@ export function ChatScreen({ navigation, route }: Props) {
                 imageUri={img}
                 bare={!!circle && !text}
                 media={
-                  circle ? <CircleMessage uri={circle} expired={!!m.file_expired} mine={mine} />
+                  circle ? <CircleMessage id={String(m.id)} chatId={Number(chatId)} uri={circle} poster={fileUrl(m.poster_url)} expired={!!m.file_expired} mine={mine} />
                     : audio ? <VoiceMessage uri={audio} mine={mine} />
                     : video ? (
                       <VideoMessage

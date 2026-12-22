@@ -18,7 +18,7 @@ export function isCircleName(name: string | null | undefined): boolean {
 
 let current: HTMLVideoElement | null = null;
 
-export function CircleMessage({ src, expired, accent }: { src: string; expired?: boolean; accent: string }) {
+export function CircleMessage({ src, poster, expired, accent }: { src: string; poster?: string | null; expired?: boolean; accent: string }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -91,6 +91,8 @@ export function CircleMessage({ src, expired, accent }: { src: string; expired?:
       <video
         ref={ref}
         src={src}
+        // кадр-превью с сервера — иначе до клика круг чёрный (preload=metadata кадр не даёт)
+        poster={poster ?? undefined}
         preload="metadata"
         playsInline
         style={{ width: CIRCLE_SIZE, height: CIRCLE_SIZE, borderRadius: "50%", objectFit: "cover", background: "#000", display: "block" }}

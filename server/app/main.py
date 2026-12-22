@@ -79,6 +79,8 @@ async def lifespan(app: FastAPI):
     from app import circles as _circles
     scheduler.add_job(_circles.cleanup_expired_circles, "interval", hours=6, coalesce=True, max_instances=1)
     scheduler.add_job(_circles.cleanup_expired_circles, "date", run_date=datetime.now(timezone.utc) + timedelta(seconds=90))
+    # постеры для кружков, загруженных до появления постеров (один раз при старте)
+    scheduler.add_job(_circles.backfill_posters, "date", run_date=datetime.now(timezone.utc) + timedelta(seconds=120))
     # Финал сезона: 1-го числа в 12:00 МСК (09:00 UTC) закрываем прошлый
     # месяц — снапшот таблицы, карточка-подиум, титул чемпиона. Полдень —
     # зазор для parse-рецеков и ночных даунтаймов OpenDota. Идемпотентно.

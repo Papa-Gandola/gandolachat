@@ -79,6 +79,8 @@ class MessageOut(BaseModel):
     # Кружок (circle_*), файл которого уже удалён по сроку — клиенты рисуют
     # плитку «Всё куку» вместо круга (app/circles.py)
     file_expired: bool = False
+    # кадр-превью кружка `/uploads/circles/<uuid>.jpg` (app/circles.py), если есть
+    poster_url: str | None = None
 
     model_config = {"from_attributes": True}
 

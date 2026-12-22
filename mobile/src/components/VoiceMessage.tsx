@@ -2,6 +2,7 @@ import { AudioPlayer, AudioStatus, createAudioPlayer, setAudioModeAsync } from "
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { stopCircle } from "../services/circlePlayback";
 import { useTheme } from "../theme";
 
 interface Props {
@@ -111,6 +112,8 @@ export function VoiceMessage({ uri, mine }: Props) {
     try {
       if (!playerRef.current) {
         setLoading(true);
+        // одно играет разом: голосовое глушит кружок, кружок — голосовые
+        stopCircle();
         await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
         const p = createAudioPlayer({ uri }, { updateInterval: 250 });
         playerRef.current = p;
