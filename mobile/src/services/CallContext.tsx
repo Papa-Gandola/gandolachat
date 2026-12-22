@@ -9,7 +9,10 @@ import { MediaStream, RTCView } from "react-native-webrtc";
 import { Avatar } from "../components/Avatar";
 import { HangupIcon, MicIcon, MicOffIcon, PhoneIcon, ScreenIcon, VideoIcon, VideoOffIcon } from "../components/icons";
 import { useTheme } from "../theme";
+import { Icon } from "../v2/Icon";
+import { useV2Theme } from "../v2/theme";
 import { UserOut, userApi } from "./api";
+import { useUi } from "./ui";
 import { useAuth } from "./AuthContext";
 import {
   applyVolume,
@@ -117,6 +120,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [videoOff, setVideoOff] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [minimized, setMinimized] = useState(false);
+  // Новый интерфейс: свёрнутый звонок — LIVE-полоса (макет MGroupChat callBar)
+  const v2 = useUi() === "v2";
+  const t2 = useV2Theme();
   const [callSec, setCallSec] = useState(0);
   const [callChatId, setCallChatId] = useState<number | null>(null);
   const [activeCalls, setActiveCalls] = useState<Map<number, number[]>>(new Map());
@@ -734,7 +740,35 @@ export function CallProvider({ children }: { children: ReactNode }) {
           сдвигает приложение вниз, и шапки экранов (назад/поиск/звонок)
           остаются кликабельными — оверлей их накрывал наглухо. */}
       <View style={{ flex: 1 }}>
-        {inCall && minimized && (
+        {inCall && minimized && v2 && (
+          <Pressable
+            onPress={() => setMinimized(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Развернуть звонок"
+            style={{ paddingTop: insets.top, backgroundColor: t2.bgHeader, borderBottomWidth: 1, borderBottomColor: t2.success + "44" }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 6, gap: 8, backgroundColor: t2.success + "12" }}>
+              <View style={{ width: 7, height: 7, borderRadius: t2.mono ? 0 : 4, backgroundColor: t2.success, shadowColor: t2.success, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }} />
+              <Text style={{ fontSize: 10.5, fontFamily: t2.monoFont, fontWeight: "800", color: t2.success }}>LIVE</Text>
+              <Text numberOfLines={1} style={{ flex: 1, fontFamily: t2.ui, fontSize: 11.5, color: t2.text }}>
+                {callName} · <Text style={{ fontFamily: t2.monoFont, color: t2.success }}>{remotes.length === 0 ? "звоним…" : fmtDur(callSec)}</Text>
+              </Text>
+              <Pressable onPress={toggleMute} hitSlop={6} accessibilityRole="button" accessibilityLabel={muted ? "Включить микрофон" : "Выключить микрофон"}
+                style={{ width: 28, height: 28, borderRadius: t2.r.md, backgroundColor: muted ? t2.danger + "26" : t2.accentSoft, alignItems: "center", justifyContent: "center" }}>
+                <Icon name={muted ? "mic-off" : "mic"} size={14} color={muted ? t2.danger : t2.accent} />
+              </Pressable>
+              <Pressable onPress={() => setMinimized(false)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Развернуть"
+                style={{ width: 28, height: 28, borderRadius: t2.r.md, backgroundColor: t2.bgPanel, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="expand" size={14} color={t2.textDim} />
+              </Pressable>
+              <Pressable onPress={end} hitSlop={6} accessibilityRole="button" accessibilityLabel="Завершить звонок"
+                style={{ width: 28, height: 28, borderRadius: t2.r.md, backgroundColor: t2.danger + "26", alignItems: "center", justifyContent: "center" }}>
+                <Icon name="x" size={14} color={t2.danger} />
+              </Pressable>
+            </View>
+          </Pressable>
+        )}
+        {inCall && minimized && !v2 && (
           <Pressable
             onPress={() => setMinimized(false)}
             style={{ paddingTop: insets.top, backgroundColor: theme.colors.online }}
