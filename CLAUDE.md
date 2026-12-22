@@ -483,7 +483,36 @@ print-логи видны в `docker compose logs` с опозданием (не
   прозрачный пузырь без рамки в ChatArea (3.1.7) и `bareCircle` в
   V2ChatArea; с подписью — обычный пузырь. Проверка: scratchpad
   `pw/circles_bare.js` (9: переключатель на PWA, не зеркалит основную,
-  заблокирован в записи, прозрачные пузыри в классике и v2 десктопа). Попутно
+  заблокирован в записи, прозрачные пузыри в классике и v2 десктопа).
+  **Плеер кружка на мобилке (CHANGELOG 2026-12-23, хозяин 22.12: «остановить»,
+  «увеличивается как в телеге», «ушёл по чату/во вкладку — всё равно
+  виден», «смена камеры не работает»)**: ОДИН плеер на приложение в
+  `services/circlePlayback.ts` (`createVideoPlayer` вне компонентов; стор на
+  `useSyncExternalStore`: id/chatId/player/paused/progress/time, `inView`,
+  `focusedChat`, `viewport`, `scrollTick`; `playCircle`/`toggleCircle`/
+  `stopCircle`, `isCircleFloating`). `CircleMessage` рисует VideoView,
+  только пока кружок виден в ленте (меряет себя `measureInWindow` на каждый
+  `noteCircleScroll` ScrollView ChatScreen по окну ленты из `onLayout`) и
+  чат в фокусе (`useIsFocused` → `setChatFocused`); иначе его показывает
+  `components/CircleFloat.tsx` (App.tsx над навигатором, правый верхний
+  угол 104 px, тап — пауза, × — стоп). Одновременно смонтирован ровно один
+  VideoView — оба читают один `floating` из стора. Тап по играющему —
+  пауза/продолжить (VideoView `pointerEvents="none"`, иначе PlayerView
+  глотал тапы — «нельзя остановить»); на время игры круг растёт 200 →
+  `CIRCLE_BIG` 280 (≤78% ширины) через LayoutAnimation. **Веб-ловушки
+  expo-video** (`CircleVideo`): каждый VideoView — свой `<video>`;
+  удалённый из DOM старый элемент асинхронно шлёт `pause`, которую
+  expo-video транслирует на новый, а таймер timeUpdate тут же присылает
+  «0» нового элемента — поэтому позиция берётся СНИМКОМ при первом
+  рендере и ставится вместе с play() через 150 мс (натив — следующий тик).
+  У webm из MediaRecorder duration = Infinity — ободок на PWA не движется
+  (натив mp4 — движется). Голосовое глушит кружок и наоборот, запись
+  кружка — тоже. **Смена камеры на нативе**: `key={facing}` на
+  `CircleCamera` (смена facing у живой CameraView в режиме видео не
+  срабатывала), `ready` сбрасывается до нового onCameraReady, при открытии
+  шторки — снова фронталка. Тест: scratchpad `pw/circle_float.js
+  classic|v2` (16: пауза/продолжить, рост 200→280, плавающий при скролле и
+  во вкладке Гандолиум с продолжением позиции, одно видео разом, ×). Попутно
   **PWA-загрузка файлов починена**: браузерный FormData RN-часть
   `{uri,name,type}` превращал в строку — `uploadFileImpl` на вебе кладёт
   Blob (переданный `file.blob` или `fetch(uri).blob()`), заодно ожили

@@ -42,6 +42,7 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
   useEffect(() => {
     if (visible) {
       setReady(false);
+      setFacing("front");
       setRecording(false);
       setStopping(false);
       setError(null);
@@ -98,6 +99,10 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
         <View style={{ width: SIZE, height: SIZE }}>
           {visible ? (
             <CircleCamera
+              // смена камеры = пересоздать компонент: на нативе смена facing у
+              // живой CameraView в режиме видео не срабатывала (хозяин 22.12),
+              // key гарантирует новую камеру; onReady придёт заново
+              key={facing}
               ref={camRef}
               size={SIZE}
               maxSec={CIRCLE_MAX_SEC}
@@ -184,7 +189,10 @@ export function CircleRecorder({ visible, onCancel, onDone }: Props) {
             )}
           </Pressable>
           <Pressable
-            onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))}
+            onPress={() => {
+              setReady(false);
+              setFacing((f) => (f === "front" ? "back" : "front"));
+            }}
             disabled={recording || !ready}
             accessibilityRole="button"
             accessibilityLabel={facing === "front" ? "Переключить на основную камеру" : "Переключить на фронтальную камеру"}

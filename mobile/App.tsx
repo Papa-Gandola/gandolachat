@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { CircleFloat } from "./src/components/CircleFloat";
 import { KeyboardInset } from "./src/components/KeyboardInset";
 import { UpdateNagModal } from "./src/components/UpdateNagModal";
 import { WhatsNewModal } from "./src/components/WhatsNewModal";
@@ -59,6 +60,9 @@ export default function App() {
               <KeyboardInset>
                 <RootNavigator />
               </KeyboardInset>
+              {/* Плавающий кружок — поверх навигатора, когда играющий
+                  кружок ушёл с экрана (services/circlePlayback) */}
+              <CircleFloat />
               <WhatsNewModal />
               <UpdateNagModal />
             </CallProvider>
