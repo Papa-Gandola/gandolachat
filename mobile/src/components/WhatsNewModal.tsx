@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
-import { CHANGELOG, CHANGELOG_ID, CHANGELOG_TITLE } from "../changelog";
+import { CHANGELOG, CHANGELOG_BATCHES, CHANGELOG_ID, CHANGELOG_TITLE } from "../changelog";
 import { useAuth } from "../services/AuthContext";
 import * as SecureStore from "../services/secureStorage";
 import { useTheme } from "../theme";
@@ -48,10 +48,14 @@ export function WhatsNewModal() {
   return <ChangelogModal visible={visible} onClose={close} />;
 }
 
-/** Окно со списком изменений текущей версии. */
-export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+/** Окно со списком изменений: по умолчанию — ТОЛЬКО свежий батч («Что
+ *  нового» после обновления), `full` — все батчи с датами (экран
+ *  «Обновления» → «Список изменений»). До 22.12 оба показывали весь
+ *  накопленный список — 40+ пунктов с сентября. */
+export function ChangelogModal({ visible, onClose, full = false }: { visible: boolean; onClose: () => void; full?: boolean }) {
   const theme = useTheme();
   if (!visible) return null;
+  const batches = full ? CHANGELOG_BATCHES : [{ id: CHANGELOG_ID, lines: CHANGELOG }];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", alignItems: "center", justifyContent: "center", padding: 24 }}>
@@ -71,14 +75,23 @@ export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose
             {theme.decorate ? `// ${CHANGELOG_TITLE}` : CHANGELOG_TITLE}
           </Text>
           <ScrollView style={{ flexGrow: 0 }}>
-            {CHANGELOG.map((line, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
-                <Text style={{ fontFamily: theme.fonts.mono, fontSize: 13, lineHeight: 19, color: theme.colors.inkDim }}>
-                  {i + 1})
-                </Text>
-                <Text style={{ flex: 1, fontFamily: theme.fonts.mono, fontSize: 13, lineHeight: 19, color: theme.colors.ink }}>
-                  {line}
-                </Text>
+            {batches.map((b) => (
+              <View key={b.id}>
+                {full ? (
+                  <Text style={{ fontFamily: theme.fonts.mono, fontSize: 11, letterSpacing: 1, color: theme.colors.inkDim, marginBottom: 8, marginTop: 6 }}>
+                    {b.id}
+                  </Text>
+                ) : null}
+                {b.lines.map((line, i) => (
+                  <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
+                    <Text style={{ fontFamily: theme.fonts.mono, fontSize: 13, lineHeight: 19, color: theme.colors.inkDim }}>
+                      {i + 1})
+                    </Text>
+                    <Text style={{ flex: 1, fontFamily: theme.fonts.mono, fontSize: 13, lineHeight: 19, color: theme.colors.ink }}>
+                      {line}
+                    </Text>
+                  </View>
+                ))}
               </View>
             ))}
           </ScrollView>
