@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { Linking, Platform } from "react-native";
 
 import { API_URL } from "./config";
+import { logEvent } from "./logBuffer";
 import * as SecureStore from "./secureStorage";
 
 export type ApkInfo = {
@@ -105,8 +106,18 @@ function publish(r: CheckResult) {
 
 /** Восстановить время последней проверки и найденный APK после перезапуска
  *  (состояние кода не храним: скачан ли OTA — знает сам expo-updates). */
+let startupErrorsLogged = false;
+
 export async function loadLastCheck(): Promise<CheckResult | null> {
   if (lastResult) return lastResult;
+  // Проверка при запуске (expo-updates сама) могла упасть молча — её ошибки
+  // кладём в буфер «Нашёл баг» один раз, чтобы репорт нёс причину
+  if (!startupErrorsLogged && Platform.OS !== "web" && Updates.isEnabled) {
+    startupErrorsLogged = true;
+    void readUpdatesErrors().then((d) => {
+      if (d) logEvent("updates: errors since launch", { detail: d });
+    });
+  }
   try {
     const raw = await SecureStore.getItemAsync(LAST_KEY);
     if (!raw) return null;
@@ -130,6 +141,24 @@ export function noteApkInfo(info: ApkInfo | null) {
   publish({ code: lastResult?.code ?? "none", apk, at: lastResult?.at ?? Date.now() });
 }
 
+/** Последние ошибки из нативного лога expo-updates (за час), по одной
+ *  строке: `код: сообщение`, без повторов. Пусто — если лог недоступен. */
+async function readUpdatesErrors(): Promise<string> {
+  try {
+    const entries = await Updates.readLogEntriesAsync(60 * 60 * 1000);
+    const lines: string[] = [];
+    for (const e of entries.slice().reverse()) {
+      if (e.level !== "error" && e.level !== "fatal") continue;
+      const line = `${e.code}: ${e.message}`.replace(/\s+/g, " ").slice(0, 300);
+      if (!lines.includes(line)) lines.push(line);
+      if (lines.length >= 3) break;
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+
 /** Проверить оба канала. Ошибка сети по одному каналу не роняет другой. */
 export async function checkForUpdates(): Promise<CheckResult> {
   const at = Date.now();
@@ -147,6 +176,14 @@ export async function checkForUpdates(): Promise<CheckResult> {
     } catch (e) {
       code = "error";
       error = e instanceof Error ? e.message : String(e);
+      // Сам expo-updates в ошибку кладёт только «Failed to download new
+      // update» — настоящая причина (хост не резолвится, таймаут, 403 от
+      // CDN) лежит в его нативном логе. Дописываем последние ошибки оттуда
+      // в текст и в буфер «Нашёл баг» (у одного человека 23.12 OTA не
+      // качалось вовсе, а по экрану причину было не понять).
+      const detail = await readUpdatesErrors();
+      if (detail) error = `${error}\n${detail}`;
+      logEvent("updates: check failed", { error });
     }
   }
   let apk: ApkInfo | null = null;
