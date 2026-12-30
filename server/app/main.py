@@ -31,11 +31,22 @@ async def lifespan(app: FastAPI):
 
     # Тизер Гандолиума едет в образе (server/assets/…), но раздаётся из
     # uploads — это docker-том, и файлов образа в нём нет. Синхронизируем
-    # при старте: положил новый intro.mp4 в репо → задеплоил → он на месте.
+    # при старте и в полночь МСК: положил новый intro.mp4 в репо →
+    # задеплоил → он на месте. **Сезонный ролик**: если в assets лежит
+    # `intro_<сезон>.mp4` (например `intro_2026-12.mp4`), в этот сезон
+    # раздаётся он, иначе — `intro.mp4`. Так новогодний ролик можно залить
+    # 30 декабря, а покажется он с 1 января (хозяин 30.12); отпечаток
+    # заставки сбрасывается при подмене — клиенты увидят её по разу.
     def _sync_compendium_assets():
         import hashlib
         import shutil
-        src = Path(__file__).parent.parent / "assets" / "compendium" / "intro.mp4"
+        from app.compendium.engine import current_season
+        from app.api import compendium as _comp
+        assets = Path(__file__).parent.parent / "assets" / "compendium"
+        season = current_season()
+        src = assets / f"intro_{season}.mp4"
+        if not src.is_file():
+            src = assets / "intro.mp4"
         dst = Path(settings.UPLOAD_DIR) / "compendium" / "intro.mp4"
 
         def _digest(p: Path) -> str:
@@ -59,11 +70,15 @@ async def lifespan(app: FastAPI):
             if not same:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
-                print("[compendium] intro.mp4 обновлён в uploads")
+                _comp.reset_intro_version()
+                print(f"[compendium] intro.mp4 обновлён в uploads ({src.name}, сезон {season})")
         except Exception as e:
             print(f"[compendium] intro sync failed: {type(e).__name__}: {e}")
 
-    await asyncio.to_thread(_sync_compendium_assets)
+    async def sync_compendium_assets():
+        await asyncio.to_thread(_sync_compendium_assets)
+
+    await sync_compendium_assets()
 
     # Бот с нейросетью: пользователь-бот + ЛС и приветствие каждому (раз)
     from app import ai as _ai
@@ -74,6 +89,8 @@ async def lifespan(app: FastAPI):
 
     scheduler = AsyncIOScheduler()
     scheduler.add_job(cleanup_expired_messages, "interval", hours=1)
+    # Сезонная заставка: перепроверка в 00:01 МСК (21:01 UTC) — смена сезона
+    scheduler.add_job(sync_compendium_assets, "cron", hour=21, minute=1, misfire_grace_time=3600)
     # Файлы кружков старше CIRCLE_TTL_DAYS — раз в 6 ч и сразу при старте
     # (сообщения остаются, см. app/circles.py)
     from app import circles as _circles

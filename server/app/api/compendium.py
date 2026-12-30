@@ -22,7 +22,7 @@ from app.compendium.engine import (
     LEVEL_CAP, NEW_CURVE_FROM,
 )
 from app.compendium.quests import (
-    BY_ID, QUESTS, ACTIVE_QUESTS, daily_rotation, weekly_rotation,
+    BY_ID, QUESTS, active_quests, secret_quests, daily_pool, weekly_pool, daily_rotation, weekly_rotation,
 )
 from app.compendium.themes import quest_name, theme_for, abstinence_stats, advent_stats
 from app.compendium import poller
@@ -30,6 +30,13 @@ from app.compendium import poller
 router = APIRouter(prefix="/api/compendium", tags=["compendium"])
 
 _INTRO_VERSION: str | None = None
+
+
+def reset_intro_version() -> None:
+    """Сброс кэша отпечатка — зовёт синк ролика в main.py, когда подменил файл
+    (сезонная заставка переключается в полночь МСК без рестарта)."""
+    global _INTRO_VERSION
+    _INTRO_VERSION = None
 
 
 def intro_version() -> str:
@@ -169,9 +176,8 @@ def _cosmetics_dict(user: User, earned: list[str], podium: dict | None = None) -
     }
 
 
-# Бинго — по ЖИВЫМ пасхалкам (20 клеток): снятые с ротаций (хеллоуинские с
-# ноября 2026) в сетку не входят, их выполнения остаются на полке трофеев.
-SECRET_QUESTS = sorted((q for q in ACTIVE_QUESTS if q.category == "secret"), key=lambda q: q.num)
+# Бинго — по ЖИВЫМ пасхалкам сезона (20 клеток): снятые с ротаций в сетку
+# не входят, их выполнения остаются на полке трофеев (quests.secret_quests).
 
 
 async def _bingo(db: AsyncSession, user_id: int, season: str) -> list[dict]:
@@ -179,7 +185,8 @@ async def _bingo(db: AsyncSession, user_id: int, season: str) -> list[dict]:
     открытые — за ВСЁ время (коллекция, не сезон), с датой первого открытия
     и числом повторов. Закрытые клетки несут только id/num — ни названия,
     ни описания: они тайные. Таблица только своя — в /user/{id} не отдаётся."""
-    ids = [q.id for q in SECRET_QUESTS]
+    secrets = secret_quests(season)
+    ids = [q.id for q in secrets]
     res = await db.execute(
         select(
             QuestCompletion.quest_id,
@@ -191,7 +198,7 @@ async def _bingo(db: AsyncSession, user_id: int, season: str) -> list[dict]:
     )
     opened = {qid: (first_at, int(n or 0)) for qid, first_at, n in res.all()}
     cells = []
-    for q in SECRET_QUESTS:
+    for q in secrets:
         cell: dict = {"id": q.id, "num": q.num, "open": q.id in opened}
         if cell["open"]:
             first_at, n = opened[q.id]
@@ -272,12 +279,11 @@ async def my_compendium(
             out.append(d)
         return out
 
-    from app.compendium.quests import DAILY_POOL, WEEKLY_POOL
-    daily_pool = _pool(DAILY_POOL, daily_active, today)
-    weekly_pool = _pool(WEEKLY_POOL, weekly_active, this_week)
+    daily_pool_out = _pool(daily_pool(season), daily_active, today)
+    weekly_pool_out = _pool(weekly_pool(season), weekly_active, this_week)
 
     season_quests = []
-    for q in ACTIVE_QUESTS:
+    for q in active_quests(season):
         if q.category != "season":
             continue
         done = (q.id, season) in keys
@@ -291,7 +297,7 @@ async def my_compendium(
 
     team = [
         _quest_dict(q, done=(q.id, season) in keys, season=season)
-        for q in ACTIVE_QUESTS if q.category == "team"
+        for q in active_quests(season) if q.category == "team"
     ]
 
     comp_res = await db.execute(
@@ -306,7 +312,7 @@ async def my_compendium(
     # «done» — только по ТЕКУЩЕМУ сезону (прошлогодний «Донор крови» не в счёт).
     anti = [
         _quest_dict(q, done=q.id in season_qids, season=season)
-        for q in ACTIVE_QUESTS if q.category == "anti"
+        for q in active_quests(season) if q.category == "anti"
     ]
 
     trophies = []
@@ -363,8 +369,8 @@ async def my_compendium(
         "leaderboard_rank": current_user.dota_leaderboard_rank,
         "daily": daily,
         "weekly": weekly,
-        "daily_pool": daily_pool,
-        "weekly_pool": weekly_pool,
+        "daily_pool": daily_pool_out,
+        "weekly_pool": weekly_pool_out,
         "season_quests": season_quests,
         "team": team,
         "anti": anti,
