@@ -2464,11 +2464,12 @@ mobile/assets` + удалить `public/favicon.ico` + бамп version/versionC
 `claude/hopeful-mccarthy-CNAWA-newyear` (PR #124): тема "newyear", 74
 новых задания из 108, `NEWYEAR_SKINS`, декор ровно декабрьский (хозяин:
 «оформление оставь как в декабре»), десктоп 3.1.9, мобилка OTA
-(CHANGELOG_ID 2026-12-31). Ролик-заставку хозяин пришлёт сам («видео я
-тебе пришлю») — `intro.mp4` в репо пока декабрьский; сгенерированный
-кодом вариант лежит в scratchpad `intro/intro_ny.mp4` (canvas
-`intro.html` + `sound.py` + `render.js`, 10 с, 720p) на случай, если
-своего не будет. Проверка: scratchpad `test_december.py` (55, движок
+(CHANGELOG_ID 2026-12-31). Новый ролик-заставку хозяин прислал 30.12
+(720p, 10 с, H.264 High + AAC, moov в начале, 21 МБ) — лежит в
+`server/assets/compendium/intro.mp4`, уедет с деплоем сервера, заставка
+снова у всех по разу. Сгенерированный кодом запасной вариант —
+scratchpad `intro/intro_ny.mp4` (canvas `intro.html` + `sound.py` +
+`render.js`), не использован. Проверка: scratchpad `test_december.py` (55, движок
 без БД: предикаты зовутся напрямую через `BY_ID[id].check` — ежедневки/
 недельки в evaluate_match ходят только через ротацию), `test_december_api.py`
 (11, /me: тема, advent, шкурки, бинго без ноябрьских), `pw/shot_december.js`.
