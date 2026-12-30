@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.compendium.quests import (
-    BY_ID, QUESTS, ACTIVE_QUESTS, GAS_PER_LEVEL, UNDEAD_HEROES,
+    BY_ID, QUESTS, active_quests, GAS_PER_LEVEL, UNDEAD_HEROES,
     daily_rotation, weekly_rotation,
 )
 
@@ -295,7 +295,7 @@ def evaluate_match(m, ctx: UserCtx) -> list[Completion]:
     active: list = []
     active += [BY_ID[qid] for qid in daily_rotation(day_key_of(m.started_at))]
     active += [BY_ID[qid] for qid in weekly_rotation(week_key_of(m.started_at))]
-    active += [q for q in ACTIVE_QUESTS if q.category in ("season", "anti", "secret") and q.check]
+    active += [q for q in active_quests(season) if q.category in ("season", "anti", "secret") and q.check]
 
     out: list[Completion] = []
     for q in active:
@@ -314,7 +314,7 @@ def evaluate_match(m, ctx: UserCtx) -> list[Completion]:
 
     # Марафоны с прогрессом — после матчевых (Стахановец видит свежие ежедневки)
     ctx._daily_done += sum(1 for c in out if BY_ID[c.quest_id].category == "daily")
-    for q in ACTIVE_QUESTS:
+    for q in active_quests(season):
         if q.progress is None:
             continue
         if (q.id, season) in ctx.completion_keys:
@@ -332,7 +332,7 @@ def evaluate_match(m, ctx: UserCtx) -> list[Completion]:
 def evaluate_team(tc: TeamCtx) -> list[Completion]:
     """Командные задания для одного участника сформировавшейся группы."""
     out: list[Completion] = []
-    for q in ACTIVE_QUESTS:
+    for q in active_quests(tc.m.season):
         if q.team_check is None:
             continue
         pk = tc.m.season  # командные — раз в сезон

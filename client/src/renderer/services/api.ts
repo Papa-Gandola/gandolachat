@@ -276,7 +276,7 @@ export interface CompendiumMe {
   // срывов — рисуется при theme === "nonut" (components/NonutDecor.tsx)
   abstinence?: AbstinenceStats;
   // «Рождество»: адвент-календарь — дни с каткой / с победой; рисуется при
-  // theme === "xmas" (components/XmasDecor.tsx)
+  // theme === "xmas" или "newyear" (январь — «каникулы», components/XmasDecor.tsx)
   advent?: AdventStats;
   gas?: number;
   level?: number;

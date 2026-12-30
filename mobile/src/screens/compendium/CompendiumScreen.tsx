@@ -150,7 +150,8 @@ export function CompendiumScreen() {
     }
   };
 
-  const treeTab = data?.theme === "xmas" || new Date().getMonth() === 0;
+  const winter = data?.theme === "xmas" || data?.theme === "newyear"; // декабрь и январь — зимний декор
+  const treeTab = winter || new Date().getMonth() === 0;
   const myPlace = rows && auth.user ? rows.findIndex((r) => r.user_id === auth.user!.id) + 1 : 0;
 
   if (v2) {
@@ -177,7 +178,7 @@ export function CompendiumScreen() {
             <View style={{ position: "relative", zIndex: 2 }}>
               <V2GHeader t={t2} me={auth.user} data={data} seasonTitle={seasonTitle} place={myPlace || null} total={rows?.length ?? 0} />
               {data.theme === "halloween" ? <HalloweenDecor /> : null}
-              {data.theme === "xmas" ? <XmasGarland height={12} bottom={0} /> : null}
+              {winter ? <XmasGarland height={12} bottom={0} /> : null}
             </View>
             <V2GTabs
               t={t2}
@@ -213,7 +214,7 @@ export function CompendiumScreen() {
         <AppBar title={theme.decorate ? "// ГАНДОЛИУМ ⛽" : "⛽ Гандолиум"} />
         {data?.theme === "halloween" ? <HalloweenDecor /> : null}
         {/* Декабрь: гирлянда с лампочками по нижнему краю шапки */}
-        {data?.theme === "xmas" ? <XmasGarland /> : null}
+        {winter ? <XmasGarland /> : null}
       </View>
       <ScrollView
         style={{ flex: 1 }}
@@ -241,13 +242,13 @@ export function CompendiumScreen() {
             {/* Ноябрь («nonut»): «Держишься N дней» + календарь срывов */}
             {data.theme === "nonut" && data.abstinence ? <NonutDecor stats={data.abstinence} /> : null}
             {/* Декабрь («xmas»): адвент-календарь — 🎁 катка, ⭐ победа */}
-            {data.theme === "xmas" && data.advent ? <XmasDecor stats={data.advent} /> : null}
+            {winter && data.advent ? <XmasDecor stats={data.advent} newYear={data.theme === "newyear"} /> : null}
             {/* Шапка прогресса */}
             <View style={{ margin: 14, padding: 14, backgroundColor: theme.colors.bgElev, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, gap: 10, overflow: "hidden" }}>
-              {data.theme === "xmas" ? <SnowCap /> : null}
+              {winter ? <SnowCap /> : null}
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10, color: theme.colors.inkMuted, letterSpacing: 1 }}>
-                  СЕЗОН · {seasonTitle.toUpperCase()}{data.theme === "halloween" ? " 🎃" : data.theme === "nonut" ? " · НЕДРОЧАБРЬ 🍆" : data.theme === "xmas" ? " · РОЖДЕСТВО 🎄" : ""}
+                  СЕЗОН · {seasonTitle.toUpperCase()}{data.theme === "halloween" ? " 🎃" : data.theme === "nonut" ? " · НЕДРОЧАБРЬ 🍆" : data.theme === "xmas" ? " · РОЖДЕСТВО 🎄" : data.theme === "newyear" ? " · НОВЫЙ ГОД 🎆" : ""}
                 </Text>
                 <DotaRankBadge rankTier={data.rank_tier} leaderboardRank={data.leaderboard_rank} small />
               </View>
@@ -337,7 +338,7 @@ export function CompendiumScreen() {
                   ["cosmetics", "КОСМЕТИКА"],
                   ["archive", "АРХИВ"],
                   // «ЁЛКА» — в декабре (тема xmas) и в январе (сгоревшая + архив)
-                  ...((data.theme === "xmas" || new Date().getMonth() === 0) ? [["tree", "ЁЛКА 🎄"]] : []),
+                  ...(treeTab ? [["tree", "ЁЛКА 🎄"]] : []),
                 ] as [TabKey, string][]
               ).map(([key, label]) => (
                 <Pressable
@@ -367,11 +368,11 @@ export function CompendiumScreen() {
             <View style={{ padding: 14, gap: 14 }}>
               {tab === "quests" && (
                 <>
-                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="ЕЖЕДНЕВКИ" meta="ротация в полночь МСК" quests={data.daily ?? []} pool={data.daily_pool} />
-                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly ?? []} pool={data.weekly_pool} />
-                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="МАРАФОНЫ СЕЗОНА" meta="весь месяц" quests={data.season_quests ?? []} />
-                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="КОМАНДНЫЕ" meta="катки с людьми из чата" quests={data.team ?? []} accent />
-                  <QuestGroup theme={theme} xmas={data.theme === "xmas"} title="АНТИ-АЧИВКИ" meta="выдаются сами" quests={data.anti ?? []} blood />
+                  <QuestGroup theme={theme} xmas={winter} title="ЕЖЕДНЕВКИ" meta="ротация в полночь МСК" quests={data.daily ?? []} pool={data.daily_pool} />
+                  <QuestGroup theme={theme} xmas={winter} title="ЕЖЕНЕДЕЛЬКИ" meta="сброс в понедельник" quests={data.weekly ?? []} pool={data.weekly_pool} />
+                  <QuestGroup theme={theme} xmas={winter} title="МАРАФОНЫ СЕЗОНА" meta="весь месяц" quests={data.season_quests ?? []} />
+                  <QuestGroup theme={theme} xmas={winter} title="КОМАНДНЫЕ" meta="катки с людьми из чата" quests={data.team ?? []} accent />
+                  <QuestGroup theme={theme} xmas={winter} title="АНТИ-АЧИВКИ" meta="выдаются сами" quests={data.anti ?? []} blood />
                   <Text style={{ fontFamily: theme.fonts.mono, fontSize: 10.5, color: theme.colors.inkMuted, lineHeight: 15 }}>
                     📼 — нужен парс реплея (доезжает чуть позже катки) · ещё есть 20 скрытых пасхалок — узнаешь, когда триггернёшь; открытые собираются во вкладке БИНГО 🔒
                   </Text>

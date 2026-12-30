@@ -16,8 +16,8 @@ export const BLOOD = "#ff6a5e";
 export const GOLD = "#ffd24a";
 export type V2GTab = "quests" | "season" | "bets" | "collection" | "tree";
 
-const THEME_EMOJI: Record<string, string> = { halloween: "🎃", nonut: "🍆", xmas: "🎄" };
-const THEME_NAME: Record<string, string> = { halloween: "хеллоуин", nonut: "недрочабрь", xmas: "рождество" };
+const THEME_EMOJI: Record<string, string> = { halloween: "🎃", nonut: "🍆", xmas: "🎄", newyear: "🎆" };
+const THEME_NAME: Record<string, string> = { halloween: "хеллоуин", nonut: "недрочабрь", xmas: "рождество", newyear: "новый год" };
 
 export function V2GHeader({ t, me, data, seasonTitle, place, total }: {
   t: V2Theme; me: UserOut | null; data: CompendiumMe; seasonTitle: string; place: number | null; total: number;

@@ -100,7 +100,7 @@ export function V2QuestCard({ t, payload, senderName, avatarUrl, time, dense }: 
     const podium: Array<{ place: number; username: string; gas: number; level: number }> = payload.podium || [];
     const medals: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
     const placeColor = (place: number) => place === 1 ? GOLD : place === 2 ? "#c0c6cf" : "#cd7f32";
-    const theme = payload.theme === "halloween" ? " 🎃" : payload.theme === "nonut" ? " 🍆" : payload.theme === "xmas" ? " 🎄" : "";
+    const theme = payload.theme === "halloween" ? " 🎃" : payload.theme === "nonut" ? " 🍆" : payload.theme === "xmas" ? " 🎄" : payload.theme === "newyear" ? " 🎆" : "";
     return (
       <CardFrame t={t} color={GOLD} title={<>🏆 Итоги сезона{theme}</>} right={time} onClick={openCompendium} dense={dense}>
         <div style={{ ...mono, color: t.textMuted, fontSize: 11.5, marginBottom: 6 }}>Сезон {payload.season_name || payload.season} закрыт · игроков: {payload.players ?? podium.length}</div>

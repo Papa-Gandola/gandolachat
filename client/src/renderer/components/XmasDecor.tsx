@@ -3,7 +3,8 @@ import React from "react";
 import { Emoji } from "./Emoji";
 import type { AdventStats } from "../services/api";
 
-// «Рождество» в Гандолиуме (декабрь, /me.theme === "xmas"): адвент-календарь
+// «Рождество» в Гандолиуме (декабрь, /me.theme === "xmas") и «Новый год»
+// (январь, "newyear" — тот же декор, календарь зовётся «каникулы»): адвент-календарь
 // месяца — день с хотя бы одной каткой «открыт» (подарок), день с победой —
 // золотая звезда, плюс снег поверх панели. Считает сервер: /me.advent.
 // Кладётся отдельной панелью над шапкой прогресса, как NonutDecor в ноябре;
@@ -106,13 +107,16 @@ const FLAKES = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 export default function XmasDecor({
-  stats, isNeo, mono, panelStyle,
+  stats, isNeo, mono, panelStyle, newYear,
 }: {
   stats: AdventStats;
   isNeo: boolean;
   mono: React.CSSProperties;
   panelStyle: React.CSSProperties;
+  newYear?: boolean;   // январь («newyear»): тот же календарь под именем «каникулы»
 }) {
+  const monthGen = newYear ? "января" : "декабря";
+  const heading = newYear ? "НОВЫЙ ГОД · КАНИКУЛЫ" : "РОЖДЕСТВО · АДВЕНТ";
   const played = new Set(stats.played);
   const won = new Set(stats.won);
   const cells = Array.from({ length: stats.days_in_month }, (_, i) => i + 1);
@@ -136,7 +140,7 @@ export default function XmasDecor({
     };
   };
   const label = (d: number) =>
-    won.has(d) ? `${d} декабря — победа` : played.has(d) ? `${d} декабря — играл, без побед` : `${d} декабря`;
+    won.has(d) ? `${d} ${monthGen} — победа` : played.has(d) ? `${d} ${monthGen} — играл, без побед` : `${d} ${monthGen}`;
   const missed = cells.filter((d) => d < stats.today && !played.has(d)).length;
   return (
     <div style={{ ...panelStyle, display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden", paddingBottom: 30 }}>
@@ -161,7 +165,7 @@ export default function XmasDecor({
       ))}
       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 180, position: "relative", zIndex: 1 }}>
         <span style={{ ...mono, fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.08em" }}>
-          {isNeo ? "// РОЖДЕСТВО" : "РОЖДЕСТВО"} · АДВЕНТ
+          {isNeo ? `// ${heading}` : heading}
         </span>
         <span style={{ ...mono, fontSize: 30, fontWeight: 800, color: GOLD, lineHeight: 1 }}>
           {stats.won.length}
@@ -175,7 +179,7 @@ export default function XmasDecor({
         </span>
       </div>
       <div
-        title="Адвент-календарь: 🎁 — был в катке, ⭐ — была победа"
+        title={`${newYear ? "Каникулы" : "Адвент-календарь"}: 🎁 — был в катке, ⭐ — была победа`}
         style={{ display: "grid", gridTemplateColumns: "repeat(11, 26px)", gap: 4, position: "relative", zIndex: 1 }}
       >
         {cells.map((d) => (

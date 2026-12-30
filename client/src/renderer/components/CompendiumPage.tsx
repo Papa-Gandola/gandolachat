@@ -78,7 +78,8 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
     toggleUser,
     seasonTitle,
   } = useCompendiumLogic();
-  const xmas = data?.theme === "xmas"; // декабрь: снежные шапки и гирлянды на секциях
+  const newYear = data?.theme === "newyear"; // январь: тот же зимний декор, другие подписи
+  const xmas = data?.theme === "xmas" || newYear; // декабрь/январь: снежные шапки и гирлянды на секциях
   const [tab, setTab] = useState<"quests" | "season" | "bets" | "archive" | "trophies" | "bingo" | "cosmetics" | "tree">("quests");
   const dotaPlaying = useDotaPlaying();
   const accentText = isNeo ? "var(--accent)" : "var(--text-header)";
@@ -129,7 +130,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             Ноябрь («nonut»): счётчик воздержания — отдельной панелью ниже */}
         {data?.theme === "halloween" && <HalloweenDecor />}
         {/* Декабрь: гирлянда с лампочками по верхнему краю шапки */}
-        {data?.theme === "xmas" && <XmasGarland />}
+        {xmas && <XmasGarland />}
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, position: "relative", zIndex: 2 }}>
           <span style={{ ...s.title, ...mono, color: "var(--accent)", letterSpacing: "0.1em" }}>
             {isNeo ? "// ГАНДОЛИУМ" : <><Gas size={16} style={{ marginRight: 6 }} />ГАНДОЛИУМ</>}
@@ -139,6 +140,7 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
             {data?.theme === "halloween" && <> · <Emoji e="🎃" /></>}
             {data?.theme === "nonut" && <> · недрочабрь <Emoji e="🍆" /></>}
             {data?.theme === "xmas" && <> · рождество <Emoji e="🎄" /></>}
+            {newYear && <> · новый год <Emoji e="🎆" /></>}
           </span>
         </div>
         <button style={{ ...s.closeBtn, ...mono, position: "relative", zIndex: 2, ...(isNeo ? { color: "var(--accent)" } : {}) }} onClick={onClose}>✕</button>
@@ -173,8 +175,8 @@ export default function CompendiumPage({ currentUser, onClose, onOpenProfile }: 
               <NonutDecor stats={data.abstinence} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
             )}
             {/* Декабрь: адвент-календарь со снегом (🎁 — катка, ⭐ — победа) */}
-            {data.theme === "xmas" && data.advent && (
-              <XmasDecor stats={data.advent} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} />
+            {xmas && data.advent && (
+              <XmasDecor stats={data.advent} isNeo={isNeo} mono={mono} panelStyle={s.panel(isNeo)} newYear={newYear} />
             )}
             {/* --- шапка прогресса --- */}
             <div style={{ ...s.panel(isNeo), display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap", position: "relative", overflow: "hidden" }}>

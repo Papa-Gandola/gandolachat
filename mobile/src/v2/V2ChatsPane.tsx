@@ -16,7 +16,7 @@ import { V2ChatRow } from "./V2ChatRow";
 import { V2Header } from "./V2Header";
 
 // Декабрь по часам телефона — гирлянда под шапкой, как в классике
-const DECEMBER = new Date().getMonth() === 11;
+const DECEMBER = [11, 0].includes(new Date().getMonth()); // декабрь и январь: гирлянда (хозяин 30.12 — оставить на Новый год)
 
 type Filter = "all" | "unread" | "mentions" | "groups" | "dms";
 

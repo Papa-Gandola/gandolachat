@@ -13,7 +13,7 @@ import { XmasGarland } from "./XmasDecor";
 
 // Декабрь по часам клиента: гирлянда над списком чатов (сезонная тема
 // Гандолиума живёт на сервере, но для сайдбара хватит календаря)
-const DECEMBER = new Date().getMonth() === 11;
+const DECEMBER = [11, 0].includes(new Date().getMonth()); // декабрь и январь: гирлянда над чатами (хозяин 30.12 — оставить на Новый год)
 
 // Пункт меню: линейная иконка + подпись (стиль «Б» — без эмодзи-кнопок)
 const mi = (name: React.ComponentProps<typeof Icon>["name"]) => <Icon name={name} size={14} style={{ marginRight: 7 }} />;

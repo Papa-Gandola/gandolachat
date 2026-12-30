@@ -167,7 +167,8 @@ export default function V2CompendiumPage({ t, currentUser, onClose, onOpenProfil
   const [pools, setPools] = useState<{ daily: boolean; weekly: boolean }>({ daily: false, weekly: false });
   const [openArchive, setOpenArchive] = useState<string | null>(null);
   const dotaPlaying = useDotaPlaying();
-  const xmas = data?.theme === "xmas";
+  const newYear = data?.theme === "newyear";
+  const xmas = data?.theme === "xmas" || newYear; // январь — тот же зимний декор
   const treeVisible = xmas || new Date().getMonth() === 0;
   const ui: React.CSSProperties = { fontFamily: t.ui };
   const mono: React.CSSProperties = { fontFamily: t.monoFont };
@@ -253,6 +254,7 @@ export default function V2CompendiumPage({ t, currentUser, onClose, onOpenProfil
           <span style={{ ...ui, fontSize: 15, fontWeight: 700, color: t.text, letterSpacing: t.mono ? 0.5 : 0 }}>{t.mono ? "ГАНДОЛИУМ" : "Гандолиум"}</span>
           <Chip t={t} icon="calendar" active>{seasonTitle}</Chip>
           {data?.theme === "xmas" && <Chip t={t}>🎄 рождество</Chip>}
+          {newYear && <Chip t={t}>🎆 новый год</Chip>}
           {data?.theme === "nonut" && <Chip t={t}>🍆 недрочабрь</Chip>}
           {data?.theme === "halloween" && <Chip t={t}>🎃 хеллоуин</Chip>}
           <span style={{ ...mono, fontSize: 11, color: t.textMuted }}>день {day}/{daysInMonth} · финал через {daysInMonth - day + 1} дн</span>
@@ -330,13 +332,13 @@ export default function V2CompendiumPage({ t, currentUser, onClose, onOpenProfil
                       <span style={{ fontSize: 20 }}><Emoji e="🎄" /></span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ ...ui, fontSize: 12.5, fontWeight: 650, color: t.text }}>Ёлка сезона</div>
-                        <div style={{ ...ui, fontSize: 11, color: t.textDim }}>наряжай игрушками за задания и газ, дари друзьям, 30–31 декабря — голосование «Ёлка года»</div>
+                        <div style={{ ...ui, fontSize: 11, color: t.textDim }}>{newYear ? "ёлки сгорели в новогоднюю ночь — «Ёлка года» стоит в архиве" : "наряжай игрушками за задания и газ, дари друзьям, 30–31 декабря — голосование «Ёлка года»"}</div>
                       </div>
                       <Btn t={t} kind="accentSoft" size="sm" icon="sparkle" onClick={() => setTab("tree")}>Моя ёлка</Btn>
                     </div>
                   )}
                   {data.theme === "nonut" && data.abstinence && <NonutDecor stats={data.abstinence} isNeo={t.mono} mono={mono} panelStyle={{ ...panel, marginBottom: 12 }} />}
-                  {data.theme === "xmas" && data.advent && <XmasDecor stats={data.advent} isNeo={t.mono} mono={mono} panelStyle={{ ...panel, marginBottom: 12 }} />}
+                  {xmas && data.advent && <XmasDecor stats={data.advent} newYear={newYear} isNeo={t.mono} mono={mono} panelStyle={{ ...panel, marginBottom: 12 }} />}
                   <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
                     <Chip t={t} active={filter === "all"} onClick={() => setFilter("all")}>Все</Chip>
                     {groups.map((g) => (

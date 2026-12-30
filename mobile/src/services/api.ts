@@ -124,7 +124,7 @@ export interface CompendiumMe {
   theme?: string | null;       // "halloween" в октябре — паутина; "nonut" в ноябре — счётчик воздержания; "xmas" в декабре — адвент-календарь
   intro_version?: string;
   abstinence?: AbstinenceStats; // «Недрочабрь», рисуется при theme === "nonut"
-  advent?: AdventStats;         // «Рождество», рисуется при theme === "xmas"
+  advent?: AdventStats;         // «Рождество»/«Новый год», рисуется при theme === "xmas" | "newyear"
   gas?: number;
   level?: number;
   level_progress?: number;

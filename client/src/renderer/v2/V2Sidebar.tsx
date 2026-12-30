@@ -14,7 +14,7 @@ import { Btn, Chip, Kbd, Nick, Pill, Scanlines, SectionLabel, V2Avatar } from ".
 // счётчиками, строки чатов с превью и временем, внизу карточка пользователя
 // с быстрыми тумблерами микрофона и звука. Данные — общий хук с классикой.
 
-const DECEMBER = new Date().getMonth() === 11;
+const DECEMBER = [11, 0].includes(new Date().getMonth()); // декабрь и январь: гирлянда над чатами (хозяин 30.12 — оставить на Новый год)
 
 type Filter = "all" | "unread" | "mentions" | "groups" | "dm";
 
