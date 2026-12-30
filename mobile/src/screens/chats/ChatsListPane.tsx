@@ -11,7 +11,7 @@ import { XmasGarland } from "../../components/XmasDecor";
 
 // Декабрь по часам телефона: гирлянда под шапкой списка чатов (сезонная
 // тема Гандолиума живёт на сервере, для списка хватит календаря)
-const DECEMBER = new Date().getMonth() === 11;
+const DECEMBER = [11, 0].includes(new Date().getMonth()); // декабрь и январь: гирлянда (хозяин 30.12 — оставить на Новый год)
 import { ChatsStackParamList } from "../../navigation/types";
 import { apiErrorMessage, notesApi } from "../../services/api";
 import { useChats } from "../../services/useChats";

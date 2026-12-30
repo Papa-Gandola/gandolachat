@@ -39,14 +39,14 @@ export function V2GQuests({ t, data, onOpenTree }: { t: V2Theme; data: Compendiu
         </ScrollView>
       </View>
       {data.theme === "nonut" && data.abstinence ? <NonutDecor stats={data.abstinence} /> : null}
-      {data.theme === "xmas" && data.advent ? <XmasDecor stats={data.advent} /> : null}
+      {(data.theme === "xmas" || data.theme === "newyear") && data.advent ? <XmasDecor stats={data.advent} newYear={data.theme === "newyear"} /> : null}
       {onOpenTree ? (
         <Pressable onPress={onOpenTree} accessibilityRole="button" accessibilityLabel="К ёлке"
           style={{ marginHorizontal: 12, marginTop: 4, padding: 10, borderRadius: t.r.md, backgroundColor: t.success + "14", borderWidth: 1, borderColor: t.success + "44", flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text style={{ fontSize: 22 }}>🎄</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: t.uiBold, fontWeight: "700", fontSize: 13, color: t.text }}>Ёлка сезона</Text>
-            <Text style={{ fontFamily: t.ui, fontSize: 11, color: t.textDim }}>Игрушки за задания, газ и уровень; 30–31 декабря — голосование</Text>
+            <Text style={{ fontFamily: t.ui, fontSize: 11, color: t.textDim }}>{data.theme === "newyear" ? "Ёлки сгорели в новогоднюю ночь — «Ёлка года» в архиве" : "Игрушки за задания, газ и уровень; 30–31 декабря — голосование"}</Text>
           </View>
           <Text style={{ fontFamily: t.monoFont, fontSize: 11, color: t.success }}>открыть →</Text>
         </Pressable>

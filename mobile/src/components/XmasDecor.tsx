@@ -50,7 +50,8 @@ function Snowdrift({ width, height = 16 }: { width: number; height?: number }) {
   );
 }
 
-// «Рождество» в Гандолиуме (декабрь, /me.theme === "xmas"): адвент-календарь
+// «Рождество» (декабрь, /me.theme === "xmas") и «Новый год» (январь,
+// "newyear": тот же декор, календарь — «каникулы»): адвент-календарь
 // месяца — день с каткой «открыт» (🎁), день с победой — ⭐; считает сервер:
 // /me.advent. Тот же блок, что на десктопе (components/XmasDecor.tsx), без
 // анимации снега — несколько снежинок статикой. Едет по OTA.
@@ -71,7 +72,8 @@ const FLAKES = [
   { left: "80%", top: 4, size: 9 }, { left: "93%", top: 14, size: 7 }, { left: "45%", top: 18, size: 7 },
 ];
 
-export function XmasDecor({ stats }: { stats: AdventStats }) {
+export function XmasDecor({ stats, newYear }: { stats: AdventStats; newYear?: boolean }) {
+  const heading = newYear ? "НОВЫЙ ГОД · КАНИКУЛЫ" : "РОЖДЕСТВО · АДВЕНТ";
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const played = new Set(stats.played);
@@ -94,7 +96,7 @@ export function XmasDecor({ stats }: { stats: AdventStats }) {
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontFamily: theme.fonts.mono, fontSize: 9.5, color: theme.colors.inkMuted, letterSpacing: 1 }}>
-            {theme.decorate ? "// РОЖДЕСТВО" : "РОЖДЕСТВО"} · АДВЕНТ
+            {theme.decorate ? `// ${heading}` : heading}
           </Text>
           <Text style={{ fontFamily: theme.fonts.mono, fontSize: 28, fontWeight: "800", color: GOLD, lineHeight: 32 }}>
             {stats.won.length}

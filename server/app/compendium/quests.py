@@ -1,6 +1,8 @@
 """Гандолиум: все задания сезона — 70 по утверждённой концепции + 38
 октябрьского пополнения (хеллоуин, именные, штрафные анти; 30.09) + 11
-ноябрьских («Недрочабрь», 31.10) вместо 11 хеллоуинских (те — retired).
+ноябрьских («Недрочабрь», 31.10) вместо 11 хеллоуинских (те — retired) +
+11 декабрьских («Рождество», 01.12) вместо ноябрьских + 11 январских
+(«Новый год», 30.12) вместо декабрьских — живых всегда 108.
 
 Каждое задание — предикат над строкой DotaMatch (`m`) и контекстом игрока
 (`ctx`, см. engine.UserCtx). Категории:
@@ -135,6 +137,40 @@ def is_support_game(m) -> bool:
 
 def is_core_game(m) -> bool:
     return m.last_hits >= 120
+
+
+# --- «Новый год» (январь 2027) ---
+def _first_of_day(m, ctx) -> bool:
+    """Катка — первая за день по МСК («С первого числа начну»)."""
+    rows = ctx.day_rows(m)
+    return bool(rows) and min(rows, key=lambda r: r.started_at).match_id == m.match_id
+
+
+def _rebound_same_day(m, ctx) -> bool:
+    """Предыдущая катка того же дня проиграна («Отходняк»)."""
+    prev = [r for r in ctx.day_rows(m) if r.started_at < m.started_at]
+    return bool(prev) and not max(prev, key=lambda r: r.started_at).is_win
+
+
+def _hero_hopping_streak(m, ctx) -> int:
+    """Победы подряд, заканчивающиеся на m, при условии что герои в серии не
+    повторяются («Хоровод»). Серия обрывается на поражении ИЛИ на повторе."""
+    seen: set[int] = set()
+    n = 0
+    for r in reversed([r for r in ctx.all_rows if r.started_at <= m.started_at]):
+        if not r.is_win or r.hero_id in seen:
+            break
+        seen.add(r.hero_id)
+        n += 1
+    return n
+
+
+def _stranger_hero(m, ctx) -> bool:
+    """«Ирония судьбы»: на этом герое за 60 дней (окно UserCtx) не играл, а
+    всего каток до этой — хотя бы 10 (иначе первая катка новичка =
+    пасхалка)."""
+    before = [r for r in ctx.all_rows if r.started_at < m.started_at]
+    return len(before) >= 10 and all(r.hero_id != m.hero_id for r in before)
 
 
 def _hour_msk(m) -> int:
@@ -527,42 +563,82 @@ QUESTS: list[Quest] = [
     # герои, подарки-ассисты, адвент, праздничные даты. Ровно вместо 11
     # ноябрьских (retired выше): пулы по-прежнему 27/22/15/16/20. Названия
     # сразу рождественские, шкурки не нужны.
+    # С 01.01.2027 — retired (вместо них январские d131…x141 ниже).
     # =====================================================================
 
     # ================= ЕЖЕДНЕВКИ (120–121) =================
-    Quest("d120", 120, "daily", "Снеговик", "Победа на зимнем герое (CM, Wyvern, Lich, AA, Tusk, Drow, Jakiro…)", 20,
+    Quest("d120", 120, "daily", "Снеговик", "Победа на зимнем герое (CM, Wyvern, Lich, AA, Tusk, Drow, Jakiro…)", 20, retired=True,
           check=lambda m, ctx: m.is_win and is_winter(m),
           heroes=lambda ctx, now: [r for r in ctx.day_rows_at(now) if is_winter(r)], hero_pool=WINTER_HEROES),
-    Quest("d121", 121, "daily", "Дед Мороз", "Раздал подарки: 25+ ассистов за игру", 25,
+    Quest("d121", 121, "daily", "Дед Мороз", "Раздал подарки: 25+ ассистов за игру", 25, retired=True,
           check=lambda m, ctx: m.assists >= 25),
 
     # ================= ЕЖЕНЕДЕЛЬКИ (122–124) =================
-    Quest("w122", 122, "weekly", "Ёлка во всю стену", "Победы на 7 разных героях за неделю", 80,
+    Quest("w122", 122, "weekly", "Ёлка во всю стену", "Победы на 7 разных героях за неделю", 80, retired=True,
           check=lambda m, ctx: len({r.hero_id for r in ctx.week_rows(m) if r.is_win}) >= 7,
           heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if r.is_win]),
-    Quest("w123", 123, "weekly", "Метель", "3 победы на зимних героях за неделю", 70,
+    Quest("w123", 123, "weekly", "Метель", "3 победы на зимних героях за неделю", 70, retired=True,
           check=lambda m, ctx: sum(1 for r in ctx.week_rows(m) if r.is_win and is_winter(r)) >= 3,
           heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if is_winter(r)], hero_pool=WINTER_HEROES),
-    Quest("w124", 124, "weekly", "Санта-Клаус", "Раздал подарки и не попался: 15+ ассистов и 0 смертей", 70,
+    Quest("w124", 124, "weekly", "Санта-Клаус", "Раздал подарки и не попался: 15+ ассистов и 0 смертей", 70, retired=True,
           check=lambda m, ctx: m.assists >= 15 and m.deaths == 0),
 
     # ================= МАРАФОНЫ СЕЗОНА (125–126) =================
-    Quest("s125", 125, "season", "Адвент-календарь", "Сыграй хотя бы одну катку в 24 разных дня декабря", 250,
+    Quest("s125", 125, "season", "Адвент-календарь", "Сыграй хотя бы одну катку в 24 разных дня декабря", 250, retired=True,
           progress=lambda ctx: (len({ctx.day_key(r) for r in ctx.rows}), 24)),
-    Quest("s126", 126, "season", "Снежная зима", "12 побед на зимних героях за сезон", 250,
+    Quest("s126", 126, "season", "Снежная зима", "12 побед на зимних героях за сезон", 250, retired=True,
           progress=lambda ctx: (sum(1 for r in ctx.rows if r.is_win and is_winter(r)), 12),
           heroes=lambda ctx, now: [r for r in ctx.rows if r.is_win and is_winter(r)], hero_pool=WINTER_HEROES),
 
     # ================= ПАСХАЛКИ (127–130) =================
-    Quest("x127", 127, "secret", "Сочельник", "Победа 24 декабря", 66,
+    Quest("x127", 127, "secret", "Сочельник", "Победа 24 декабря", 66, retired=True,
           check=lambda m, ctx: m.is_win and _msk_date_is(m, 12, 24)),
-    Quest("x128", 128, "secret", "Проводил год", "Победа 31 декабря после 20:00", 100,
+    Quest("x128", 128, "secret", "Проводил год", "Победа 31 декабря после 20:00", 100, retired=True,
           check=lambda m, ctx: m.is_win and _msk_date_is(m, 12, 31) and _hour_msk(m) >= 20),
-    Quest("x129", 129, "secret", "Снежный король", "5 побед подряд на зимних героях", 150,
+    Quest("x129", 129, "secret", "Снежный король", "5 побед подряд на зимних героях", 150, retired=True,
           repeat="week", title="Снежный король",
           check=lambda m, ctx: m.is_win and is_winter(m) and ctx.pool_win_streak_ending_at(m, WINTER_HEROES) >= 5),
-    Quest("x130", 130, "secret", "Куранты", "Ровно 12 убийств и 12 ассистов за игру", 120,
+    Quest("x130", 130, "secret", "Куранты", "Ровно 12 убийств и 12 ассистов за игру", 120, retired=True,
           repeat="match", check=lambda m, ctx: m.kills == 12 and m.assists == 12),
+    # =====================================================================
+    # ЯНВАРСКОЕ ПОПОЛНЕНИЕ (131–141) — «Новый год», хозяин 30.12: «прям
+    # новые» — не перекраска декабрьских, а свои механики: первая катка дня,
+    # победа после проигрыша, хоровод героев, сумма убийств за неделю,
+    # каникулы по дням, праздничные даты января (Рождество 7-го, Старый
+    # Новый год, Крещение), «Ирония судьбы» — победа на незнакомом герое.
+    # Ровно вместо 11 декабрьских (retired выше): пулы те же 27/22/15/16/20.
+    # =====================================================================
+
+    # ================= ЕЖЕДНЕВКИ (131–132) =================
+    Quest("d131", 131, "daily", "С первого числа начну", "Победа в первой катке дня", 20,
+          check=lambda m, ctx: m.is_win and _first_of_day(m, ctx)),
+    Quest("d132", 132, "daily", "Отходняк", "Проиграл — и тут же отыгрался: победа сразу после поражения в тот же день", 20,
+          check=lambda m, ctx: m.is_win and _rebound_same_day(m, ctx)),
+
+    # ================= ЕЖЕНЕДЕЛЬКИ (133–135) =================
+    Quest("w133", 133, "weekly", "Каникулы", "Победы в 4 разных дня недели", 70,
+          check=lambda m, ctx: len({ctx.day_key(r) for r in ctx.week_rows(m) if r.is_win}) >= 4),
+    Quest("w134", 134, "weekly", "Хоровод", "3 победы подряд, каждая на новом герое", 70,
+          check=lambda m, ctx: m.is_win and _hero_hopping_streak(m, ctx) >= 3,
+          heroes=lambda ctx, now: [r for r in ctx.week_rows_at(now) if r.is_win]),
+    Quest("w135", 135, "weekly", "Фейерверк", "100+ убийств суммарно за неделю", 70,
+          check=lambda m, ctx: sum(r.kills for r in ctx.week_rows(m)) >= 100),
+
+    # ================= МАРАФОНЫ СЕЗОНА (136–137) =================
+    Quest("s136", 136, "season", "Каникулы по-взрослому", "Победы в 10 разных дней января", 250,
+          progress=lambda ctx: (len({ctx.day_key(r) for r in ctx.rows if r.is_win}), 10)),
+    Quest("s137", 137, "season", "Крещение", "19 января: окунулся и вышел чистым — победа без единой смерти", 100,
+          check=lambda m, ctx: m.is_win and m.deaths == 0 and _msk_date_is(m, 1, 19)),
+
+    # ================= ПАСХАЛКИ (138–141) =================
+    Quest("x138", 138, "secret", "С Новым годом!", "Победа в ночь на 1 января (с полуночи до шести)", 100,
+          check=lambda m, ctx: m.is_win and _msk_date_is(m, 1, 1) and _hour_msk(m) < 6),
+    Quest("x139", 139, "secret", "Старый Новый год", "Победа вечером 13 января после 20:00 или в ночь на 14-е", 66,
+          check=lambda m, ctx: m.is_win and ((_msk_date_is(m, 1, 13) and _hour_msk(m) >= 20) or (_msk_date_is(m, 1, 14) and _hour_msk(m) < 6))),
+    Quest("x140", 140, "secret", "Ирония судьбы", "Попал не на того героя — и всё равно победил: первая катка на герое за 60 дней (после 10+ каток на других)", 100,
+          check=lambda m, ctx: m.is_win and _stranger_hero(m, ctx)),
+    Quest("x141", 141, "secret", "Рождество", "Победа 7 января", 77,
+          check=lambda m, ctx: m.is_win and _msk_date_is(m, 1, 7)),
 ]
 
 BY_ID: dict[str, Quest] = {q.id: q for q in QUESTS}
